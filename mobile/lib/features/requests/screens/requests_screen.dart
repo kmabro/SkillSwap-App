@@ -15,13 +15,16 @@ import '../../../services/repository_providers.dart';
 
 /// Requests inbox with Incoming / Outgoing / Active tabs (web parity).
 class RequestsScreen extends ConsumerWidget {
-  const RequestsScreen({super.key});
+  const RequestsScreen({super.key, this.initialTabIndex = 0});
+
+  final int initialTabIndex;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final myUid = ref.watch(currentUidProvider);
     return DefaultTabController(
       length: 3,
+      initialIndex: initialTabIndex.clamp(0, 2),
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Requests'),

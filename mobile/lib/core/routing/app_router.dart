@@ -211,7 +211,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(routes: [
             GoRoute(
               path: '/requests',
-              pageBuilder: (context, state) => _fadePage(const RequestsScreen()),
+              pageBuilder: (context, state) {
+                final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
+                return _fadePage(RequestsScreen(initialTabIndex: tab));
+              },
               routes: [
                 GoRoute(
                   path: ':requestId',

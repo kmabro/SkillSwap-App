@@ -58,36 +58,20 @@ class HomeScreen extends ConsumerWidget {
             addAutomaticKeepAlives: false,
             children: [
               _HeroHeader(me: me, unreadNotifications: unreadNotifications),
-              const SizedBox(height: 12),
-              const FadeIn(
-                delay: Duration(milliseconds: 90),
-                child: _HomeQuickSearchBar(),
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               FadeIn(
-                delay: const Duration(milliseconds: 120),
+                delay: const Duration(milliseconds: 90),
                 child: _QuickStats(incoming: incoming, me: me),
               ),
               const SizedBox(height: 10),
               FadeIn(
-                delay: const Duration(milliseconds: 150),
+                delay: const Duration(milliseconds: 130),
                 child: _StreakPill(requests: allRequests),
               ),
               const SizedBox(height: 12),
-              // The soonest scheduled session, with a live countdown and a
-              // one-tap Join. Renders nothing when nothing is scheduled.
               const FadeIn(
-                delay: Duration(milliseconds: 165),
-                child: NextSessionCard(),
-              ),
-              const SizedBox(height: 12),
-              // Without skills there is nothing to match — steer new
-              // users into the skills manager instead of the matches CTA.
-              FadeIn(
-                delay: const Duration(milliseconds: 180),
-                child: me.offeredCount + me.wantedCount == 0
-                    ? const _AddSkillsBanner()
-                    : const _MatchesBanner(),
+                delay: Duration(milliseconds: 160),
+                child: _MatchesBanner(),
               ),
               // Top reciprocal matches, one tap to send a request.
               if (me.offeredCount + me.wantedCount > 0) ...[
@@ -162,94 +146,6 @@ class HomeScreen extends ConsumerWidget {
 }
 
 // ─────────────────────────────────────────────────────────── quick search ──
-
-/// Sleek futuristic quick search bar that directs to the explore catalog
-/// with an AI matchmaking spark and specular glass styling.
-class _HomeQuickSearchBar extends StatelessWidget {
-  const _HomeQuickSearchBar();
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: PressableScale(
-        onTap: () {
-          Haptics.light();
-          context.go('/explore');
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: isDark
-                ? AppTheme.darkSurface.withValues(alpha: 0.85)
-                : Colors.white.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.12)
-                  : AppTheme.primaryColor.withValues(alpha: 0.16),
-              width: 1.1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.20 : 0.06),
-                blurRadius: 18,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF7515D5), Color(0xFFA020F0)],
-                  ),
-                ),
-                child: const Icon(
-                  Icons.auto_awesome,
-                  size: 13,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Search skills, mentors, or topics...',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.50),
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : AppTheme.primaryColor.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  'Explore ↵',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? AppTheme.accentLavender : AppTheme.primaryColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 // ───────────────────────────────────────────────────── streaks & goals ──
 
@@ -570,19 +466,12 @@ class _HeroHeader extends ConsumerWidget {
                         ),
                       ),
                       const Spacer(),
-                      if (me.averageRating != null) ...[
+                      if (me.averageRating != null)
                         _HeroMetaPill(
                           icon: Icons.star_rounded,
                           iconColor: AppTheme.onBrandStar,
                           label: me.averageRating!.toStringAsFixed(1),
                         ),
-                        const SizedBox(width: 7),
-                      ],
-                      _HeroMetaPill(
-                        icon: Icons.swap_horiz_rounded,
-                        iconColor: Colors.white.withValues(alpha: 0.85),
-                        label: '${me.completedExchanges} swaps',
-                      ),
                     ],
                   ),
                 ],
@@ -705,7 +594,7 @@ class _QuickStats extends StatelessWidget {
               icon: Icons.inbox_rounded,
               label: 'Pending',
               value: pendingCount.toDouble(),
-              onTap: () => context.go('/requests'),
+              onTap: () => context.go('/requests?tab=0'),
               primaryTint: const Color(0xFF7515D5),
               secondaryTint: const Color(0xFFA020F0),
             ),
@@ -716,7 +605,7 @@ class _QuickStats extends StatelessWidget {
               icon: Icons.swap_horiz_rounded,
               label: 'Swaps done',
               value: me.completedExchanges.toDouble(),
-              onTap: () => context.go('/requests'),
+              onTap: () => context.go('/requests?tab=2'),
               primaryTint: const Color(0xFFA020F0),
               secondaryTint: const Color(0xFFC9A0F5),
             ),
@@ -1009,24 +898,6 @@ class _HomeCta extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────── add-skills empty state ──
-
-/// Shown on Home while the user has no skills at all.
-class _AddSkillsBanner extends StatelessWidget {
-  const _AddSkillsBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return _HomeCta(
-      icon: Icons.library_add_outlined,
-      title: 'Add your first skills',
-      subtitle: 'Teach what you know, learn what you love — then we can match you',
-      onTap: () => context.push('/profile/skills'),
-      showVisual: false,
-    );
-  }
-}
-
 // ─────────────────────────────────────────────────────── quick actions ──
 
 /// Leaderboard / My skills — twin modern Bento action buttons with 3D icons.
@@ -1206,39 +1077,40 @@ class _TopUsers extends ConsumerWidget {
         if (qualified.isEmpty) {
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(AppRadii.card),
-                border: Border.all(color: theme.colorScheme.outlineVariant),
-              ),
-              child: Row(
-                children: [
-                  const IconPlate(
-                    icon: Icons.emoji_events_outlined,
-                    color: AppTheme.warningColor,
-                    size: 40,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('No top exchangers yet',
-                            style: theme.textTheme.titleSmall),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Complete exchanges and collect ratings to earn '
-                          'a spot on the leaderboard.',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
+            child: PressableScale(
+              onTap: () => context.push('/leaderboard'),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(AppRadii.card),
+                  border: Border.all(color: theme.colorScheme.outlineVariant),
+                ),
+                child: Row(
+                  children: [
+                    const ThreeDIconPlate(
+                      icon: Icons.emoji_events_rounded,
+                      primaryColor: Color(0xFFFFB547),
+                      secondaryColor: Color(0xFFFF8A70),
+                      size: 28,
+                      elevation: 1,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Be the first to rank on the leaderboard!',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 13,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                    ),
+                  ],
+                ),
               ),
             ),
           );

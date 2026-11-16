@@ -31,6 +31,7 @@ class MatchesScreen extends ConsumerWidget {
     final filters = ref.watch(matchFiltersProvider);
     final matches = ref.watch(matchesProvider(filters));
     final catalog = ref.watch(catalogProvider);
+    final me = ref.watch(meProvider).value;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Reciprocal Matches')),
@@ -160,6 +161,8 @@ class MatchesScreen extends ConsumerWidget {
               ),
               data: (results) {
                 if (results.isEmpty) {
+                  final hasEnoughSkills =
+                      me != null && me.offeredCount > 0 && me.wantedCount > 0;
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -170,34 +173,42 @@ class MatchesScreen extends ConsumerWidget {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const ThreeDIconPlate(
-                              icon: Icons.hub_rounded,
+                            ThreeDIconPlate(
+                              icon: hasEnoughSkills
+                                  ? Icons.hub_rounded
+                                  : Icons.school_rounded,
                               size: 56,
                               primaryColor: AppTheme.primaryColor,
                               secondaryColor: AppTheme.secondaryColor,
                               elevation: 4,
                             ),
                             const SizedBox(height: 18),
-                            const Text(
-                              'No Reciprocal Matches Found',
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                            Text(
+                              hasEnoughSkills
+                                  ? 'No Reciprocal Matches Yet'
+                                  : 'Welcome to SkillSwap!',
+                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                               textAlign: TextAlign.center,
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 10),
                             Text(
-                              'SkillSwap pairs learners when what you offer matches what someone wants, and vice versa. Add more skills to unlock exchanges!',
+                              hasEnoughSkills
+                                  ? 'SkillSwap pairs learners when what you offer matches what someone wants, and vice versa. Add more skills to unlock exchanges!'
+                                  : 'Add at least 1 skill you can teach and 1 skill you want to learn to see your matches.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontSize: 13.5,
-                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
-                                height: 1.4,
+                                fontSize: 14,
+                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.70),
+                                height: 1.45,
                               ),
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 22),
                             FilledButton.icon(
-                              onPressed: () => context.push('/skills'),
+                              onPressed: () => context.push('/profile/skills'),
                               icon: const Icon(Icons.add_task_rounded, size: 18),
-                              label: const Text('Add Skills to My Profile'),
+                              label: Text(hasEnoughSkills
+                                  ? 'Add More Skills'
+                                  : '+ Add My Skills'),
                             ),
                           ],
                         ),
