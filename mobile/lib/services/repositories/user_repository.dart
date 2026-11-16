@@ -57,12 +57,24 @@ class FirebaseUserRepository implements UserRepository {
 
   @override
   Stream<UserProfile?> watchUser(String uid) {
-    return _db.collection('users').doc(uid).snapshots().map(_map);
+    if (uid.isEmpty) return Stream.value(null);
+    return _db
+        .collection('users')
+        .doc(uid)
+        .snapshots()
+        .map(_map)
+        .handleError((_) => null);
   }
 
   @override
   Future<UserProfile?> getUser(String uid) async {
-    return _map(await _db.collection('users').doc(uid).get());
+    if (uid.isEmpty) return null;
+    try {
+      final doc = await _db.collection('users').doc(uid).get();
+      return _map(doc);
+    } catch (_) {
+      return null;
+    }
   }
 
   @override

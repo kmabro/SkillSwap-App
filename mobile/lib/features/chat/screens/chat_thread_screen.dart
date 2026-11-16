@@ -52,10 +52,18 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final myUid = ref.read(currentUidProvider);
-      if (myUid != null && myUid.isNotEmpty) {
-        ref.read(chatRepositoryProvider).ensureConversation(myUid, widget.otherUid);
-      }
+      try {
+        final myUid = ref.read(currentUidProvider);
+        if (myUid != null && myUid.isNotEmpty && widget.otherUid.isNotEmpty) {
+          ref
+              .read(chatRepositoryProvider)
+              .ensureConversation(myUid, widget.otherUid)
+              .catchError((_) => Conversation(
+                    id: Conversation.conversationIdFor(myUid, widget.otherUid),
+                    participantUids: [myUid, widget.otherUid]..sort(),
+                  ));
+        }
+      } catch (_) {}
     });
   }
 
@@ -155,6 +163,12 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   @override
   Widget build(BuildContext context) {
     final myUid = ref.watch(currentUidProvider) ?? '';
+    if (widget.otherUid.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Chat')),
+        body: const Center(child: Text('Invalid chat partner')),
+      );
+    }
     final other = ref.watch(userProfileProvider(widget.otherUid));
     final conversationId =
         Conversation.conversationIdFor(myUid, widget.otherUid);
@@ -171,10 +185,12 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     // (typing indicators and skeletons would otherwise re-fire it).
     if (myUid.isNotEmpty && _markedReadFor != conversationId) {
       _markedReadFor = conversationId;
-      Future.microtask(() {
-        ref
-            .read(chatRepositoryProvider)
-            .markConversationRead(conversationId, myUid);
+      Future.microtask(() async {
+        try {
+          await ref
+              .read(chatRepositoryProvider)
+              .markConversationRead(conversationId, myUid);
+        } catch (_) {}
       });
     }
 
@@ -233,6 +249,8 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
           loading: () => const Text('Chat'),
           error: (_, __) => const Text('Chat'),
           data: (user) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(user?.name ?? 'User',
                   style: const TextStyle(fontSize: 16)),

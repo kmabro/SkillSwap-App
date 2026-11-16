@@ -65,6 +65,7 @@ class FirebaseChatRepository implements ChatRepository {
 
   @override
   Stream<List<Conversation>> watchConversations(String uid) {
+    if (uid.isEmpty) return Stream.value(const <Conversation>[]);
     return _db
         .collection('conversations')
         .where('participants', arrayContains: uid)
@@ -79,54 +80,75 @@ class FirebaseChatRepository implements ChatRepository {
         return bTime.compareTo(aTime);
       });
       return list;
-    });
+    }).handleError((_) => <Conversation>[]);
   }
 
   @override
   Future<Conversation?> conversationFor(String uidA, String uidB) async {
-    final id = Conversation.conversationIdFor(uidA, uidB);
-    final doc = await _db.collection('conversations').doc(id).get();
-    if (!doc.exists) return null;
-    return Conversation.fromFirestore(doc.id, doc.data()!);
+    if (uidA.isEmpty || uidB.isEmpty) return null;
+    try {
+      final id = Conversation.conversationIdFor(uidA, uidB);
+      final doc = await _db.collection('conversations').doc(id).get();
+      if (!doc.exists) return null;
+      return Conversation.fromFirestore(doc.id, doc.data()!);
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
   Future<Conversation> ensureConversation(String uidA, String uidB) async {
     final conversationId = Conversation.conversationIdFor(uidA, uidB);
-    final convRef = _db.collection('conversations').doc(conversationId);
-    final snap = await convRef.get();
-    if (snap.exists && snap.data() != null) {
-      return Conversation.fromFirestore(snap.id, snap.data()!);
-    }
     final participants = [uidA, uidB]..sort();
-    final data = {
-      'participants': participants,
-      'lastMessagePreview': '',
-      'lastMessageSenderUid': '',
-      'unreadByA': 0,
-      'unreadByB': 0,
-      'createdAt': FieldValue.serverTimestamp(),
-    };
-    await convRef.set(data, SetOptions(merge: true));
-    return Conversation(
-      id: conversationId,
-      participantUids: participants,
-    );
+    if (uidA.isEmpty || uidB.isEmpty) {
+      return Conversation(
+        id: conversationId,
+        participantUids: participants,
+      );
+    }
+    try {
+      final convRef = _db.collection('conversations').doc(conversationId);
+      final snap = await convRef.get();
+      if (snap.exists && snap.data() != null) {
+        return Conversation.fromFirestore(snap.id, snap.data()!);
+      }
+      final data = {
+        'participants': participants,
+        'lastMessagePreview': '',
+        'lastMessageSenderUid': '',
+        'unreadByA': 0,
+        'unreadByB': 0,
+        'createdAt': FieldValue.serverTimestamp(),
+      };
+      await convRef.set(data, SetOptions(merge: true));
+      return Conversation(
+        id: conversationId,
+        participantUids: participants,
+      );
+    } catch (_) {
+      return Conversation(
+        id: conversationId,
+        participantUids: participants,
+      );
+    }
   }
 
   @override
   Stream<Conversation?> watchConversation(String conversationId) {
+    if (conversationId.isEmpty) return Stream.value(null);
     return _db
         .collection('conversations')
         .doc(conversationId)
         .snapshots()
         .map((doc) =>
-            doc.exists ? Conversation.fromFirestore(doc.id, doc.data()!) : null);
+            doc.exists ? Conversation.fromFirestore(doc.id, doc.data()!) : null)
+        .handleError((_) => null);
   }
 
   @override
   Stream<List<ChatMessage>> watchMessages(String conversationId,
       {int limit = 40}) {
+    if (conversationId.isEmpty) return Stream.value(const <ChatMessage>[]);
     return _db
         .collection('conversations')
         .doc(conversationId)
@@ -224,35 +246,52 @@ class FirebaseChatRepository implements ChatRepository {
       createdAt: DateTime.now(),
     );
 
-    await _db.runTransaction((tx) async {
-      final convSnap = await tx.get(convRef);
+    try {
+      await _db.runTransaction((tx) async {
+        final convSnap = await tx.get(convRef);
+        final participants = [myUid, otherUid]..sort();
+        if (!convSnap.exists) {
+          tx.set(convRef, {
+            'participants': participants,
+            'lastMessagePreview': preview,
+            'lastMessageSenderUid': myUid,
+            'lastMessageAt': FieldValue.serverTimestamp(),
+            'unreadByA': participants[0] == myUid ? 0 : 1,
+            'unreadByB': participants[1] == myUid ? 0 : 1,
+          });
+        } else {
+          final data = convSnap.data()!;
+          final unreadA = (data['unreadByA'] as num?)?.toInt() ?? 0;
+          final unreadB = (data['unreadByB'] as num?)?.toInt() ?? 0;
+          tx.update(convRef, {
+            'lastMessagePreview': preview,
+            'lastMessageSenderUid': myUid,
+            'lastMessageAt': FieldValue.serverTimestamp(),
+            'unreadByA': participants[0] == myUid ? unreadA : unreadA + 1,
+            'unreadByB': participants[1] == myUid ? unreadB : unreadB + 1,
+          });
+        }
+        tx.set(msgRef, {
+          ...message.toFirestore(),
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      });
+    } catch (_) {
+      // Direct set fallback for web transactions or contention
       final participants = [myUid, otherUid]..sort();
-      if (!convSnap.exists) {
-        tx.set(convRef, {
-          'participants': participants,
-          'lastMessagePreview': preview,
-          'lastMessageSenderUid': myUid,
-          'lastMessageAt': FieldValue.serverTimestamp(),
-          'unreadByA': participants[0] == myUid ? 0 : 1,
-          'unreadByB': participants[1] == myUid ? 0 : 1,
-        });
-      } else {
-        final data = convSnap.data()!;
-        final unreadA = (data['unreadByA'] as num?)?.toInt() ?? 0;
-        final unreadB = (data['unreadByB'] as num?)?.toInt() ?? 0;
-        tx.update(convRef, {
-          'lastMessagePreview': preview,
-          'lastMessageSenderUid': myUid,
-          'lastMessageAt': FieldValue.serverTimestamp(),
-          'unreadByA': participants[0] == myUid ? unreadA : unreadA + 1,
-          'unreadByB': participants[1] == myUid ? unreadB : unreadB + 1,
-        });
-      }
-      tx.set(msgRef, {
+      await convRef.set({
+        'participants': participants,
+        'lastMessagePreview': preview,
+        'lastMessageSenderUid': myUid,
+        'lastMessageAt': FieldValue.serverTimestamp(),
+        'unreadByA': participants[0] == myUid ? 0 : 1,
+        'unreadByB': participants[1] == myUid ? 0 : 1,
+      }, SetOptions(merge: true));
+      await msgRef.set({
         ...message.toFirestore(),
         'createdAt': FieldValue.serverTimestamp(),
       });
-    });
+    }
     return message;
   }
 
@@ -266,38 +305,46 @@ class FirebaseChatRepository implements ChatRepository {
 
   @override
   Future<void> markConversationRead(String conversationId, String myUid) async {
-    final convRef = _db.collection('conversations').doc(conversationId);
-    // Unread messages and the conversation doc are independent — fetch both
-    // in one round-trip.
-    final results =
-        await Future.wait([_unreadMessages(convRef, myUid), convRef.get()]);
-    final unread = results[0] as QuerySnapshot<Map<String, dynamic>>;
-    final convSnap = results[1] as DocumentSnapshot<Map<String, dynamic>>;
-    final batch = _db.batch();
-    for (final d in unread.docs) {
-      batch.update(d.reference, {'readAt': FieldValue.serverTimestamp()});
-    }
-    if (convSnap.exists) {
-      final data = convSnap.data()!;
-      final participants = (data['participants'] as List? ?? [])
-          .map((e) => e.toString())
-          .toList();
-      if (participants.isNotEmpty) {
-        final update = <String, dynamic>{};
-        if (participants[0] == myUid && (data['unreadByA'] as num?) != 0) {
-          update['unreadByA'] = 0;
-        }
-        if (participants.length > 1 &&
-            participants[1] == myUid &&
-            (data['unreadByB'] as num?) != 0) {
-          update['unreadByB'] = 0;
-        }
-        if (update.isNotEmpty) {
-          batch.update(convRef, update);
+    if (conversationId.isEmpty || myUid.isEmpty) return;
+    try {
+      final convRef = _db.collection('conversations').doc(conversationId);
+      final results =
+          await Future.wait([_unreadMessages(convRef, myUid), convRef.get()]);
+      final unread = results[0] as QuerySnapshot<Map<String, dynamic>>;
+      final convSnap = results[1] as DocumentSnapshot<Map<String, dynamic>>;
+      final batch = _db.batch();
+      var opCount = 0;
+      for (final d in unread.docs) {
+        batch.update(d.reference, {'readAt': FieldValue.serverTimestamp()});
+        opCount++;
+      }
+      if (convSnap.exists) {
+        final data = convSnap.data()!;
+        final participants = (data['participants'] as List? ?? [])
+            .map((e) => e.toString())
+            .toList();
+        if (participants.isNotEmpty) {
+          final update = <String, dynamic>{};
+          if (participants[0] == myUid && (data['unreadByA'] as num?) != 0) {
+            update['unreadByA'] = 0;
+          }
+          if (participants.length > 1 &&
+              participants[1] == myUid &&
+              (data['unreadByB'] as num?) != 0) {
+            update['unreadByB'] = 0;
+          }
+          if (update.isNotEmpty) {
+            batch.update(convRef, update);
+            opCount++;
+          }
         }
       }
+      if (opCount > 0) {
+        await batch.commit();
+      }
+    } catch (_) {
+      // Guard against Firestore empty batch write or permission errors on background sync
     }
-    await batch.commit();
   }
 
   /// Doc slot for [uid]'s typing heartbeat — `typingA` for participants[0],

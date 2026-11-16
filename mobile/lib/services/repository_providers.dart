@@ -221,7 +221,7 @@ final settingsProvider = StreamProvider<PlatformSettings>((ref) {
 
 final conversationsProvider = StreamProvider<List<Conversation>>((ref) {
   final uid = ref.watch(currentUidProvider);
-  if (uid == null) return Stream.value(const []);
+  if (uid == null || uid.isEmpty) return Stream.value(const []);
   return ref.watch(chatRepositoryProvider).watchConversations(uid);
 });
 
