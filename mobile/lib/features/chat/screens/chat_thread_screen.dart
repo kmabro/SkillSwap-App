@@ -49,6 +49,17 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
       StateProvider<int>((ref) => 40);
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final myUid = ref.read(currentUidProvider);
+      if (myUid != null && myUid.isNotEmpty) {
+        ref.read(chatRepositoryProvider).ensureConversation(myUid, widget.otherUid);
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _typingDecayTimer?.cancel();
     _controller.dispose();

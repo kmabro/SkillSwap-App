@@ -190,6 +190,15 @@ class FakeChatRepository implements ChatRepository {
       _conversation;
 
   @override
+  Future<Conversation> ensureConversation(String uidA, String uidB) async {
+    final participants = [uidA, uidB]..sort();
+    return _conversation ??= Conversation(
+      id: Conversation.conversationIdFor(uidA, uidB),
+      participantUids: participants,
+    );
+  }
+
+  @override
   Stream<Conversation?> watchConversation(String conversationId) {
     _conversationController ??=
         StreamController<Conversation?>.broadcast();

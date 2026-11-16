@@ -12,6 +12,7 @@ import '../firebase/firebase_bootstrap.dart';
 abstract class ChatRepository {
   Stream<List<Conversation>> watchConversations(String uid);
   Future<Conversation?> conversationFor(String uidA, String uidB);
+  Future<Conversation> ensureConversation(String uidA, String uidB);
 
   /// Live conversation doc (typing heartbeats) for an open thread; null until
   /// the conversation exists.
@@ -67,11 +68,18 @@ class FirebaseChatRepository implements ChatRepository {
     return _db
         .collection('conversations')
         .where('participants', arrayContains: uid)
-        .orderBy('lastMessageAt', descending: true)
         .snapshots()
-        .map((snap) => snap.docs
-            .map((d) => Conversation.fromFirestore(d.id, d.data()))
-            .toList());
+        .map((snap) {
+      final list = snap.docs
+          .map((d) => Conversation.fromFirestore(d.id, d.data()))
+          .toList();
+      list.sort((a, b) {
+        final aTime = a.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bTime = b.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return bTime.compareTo(aTime);
+      });
+      return list;
+    });
   }
 
   @override
@@ -80,6 +88,30 @@ class FirebaseChatRepository implements ChatRepository {
     final doc = await _db.collection('conversations').doc(id).get();
     if (!doc.exists) return null;
     return Conversation.fromFirestore(doc.id, doc.data()!);
+  }
+
+  @override
+  Future<Conversation> ensureConversation(String uidA, String uidB) async {
+    final conversationId = Conversation.conversationIdFor(uidA, uidB);
+    final convRef = _db.collection('conversations').doc(conversationId);
+    final snap = await convRef.get();
+    if (snap.exists && snap.data() != null) {
+      return Conversation.fromFirestore(snap.id, snap.data()!);
+    }
+    final participants = [uidA, uidB]..sort();
+    final data = {
+      'participants': participants,
+      'lastMessagePreview': '',
+      'lastMessageSenderUid': '',
+      'unreadByA': 0,
+      'unreadByB': 0,
+      'createdAt': FieldValue.serverTimestamp(),
+    };
+    await convRef.set(data, SetOptions(merge: true));
+    return Conversation(
+      id: conversationId,
+      participantUids: participants,
+    );
   }
 
   @override
@@ -107,7 +139,7 @@ class FirebaseChatRepository implements ChatRepository {
           .map((d) => ChatMessage.fromFirestore(d.id, d.data()))
           .toList();
       return list.reversed.toList(); // oldest → newest for the thread UI
-    });
+    }).handleError((_) => <ChatMessage>[]);
   }
 
   @override
