@@ -268,7 +268,7 @@ class HomeMatchSuggestions extends ConsumerWidget {
           children: [
             SectionHeader(
               title: 'Suggested for you',
-              subtitle: 'Reciprocal swaps picked for your skills',
+              subtitle: 'Skill swaps picked for your profile',
               icon: Icons.auto_awesome,
               actionLabel: 'See all',
               onAction: () => context.push('/matches'),

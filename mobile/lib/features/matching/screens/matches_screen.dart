@@ -34,7 +34,7 @@ class MatchesScreen extends ConsumerWidget {
     final me = ref.watch(meProvider).value;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Reciprocal Matches')),
+      appBar: AppBar(title: const Text('Skill Matches')),
       body: MeshAtmosphere(
         child: Column(
           children: [
@@ -185,7 +185,7 @@ class MatchesScreen extends ConsumerWidget {
                             const SizedBox(height: 18),
                             Text(
                               hasEnoughSkills
-                                  ? 'No Reciprocal Matches Yet'
+                                  ? 'No Skill Matches Yet'
                                   : 'Welcome to SkillSwap!',
                               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                               textAlign: TextAlign.center,

@@ -49,7 +49,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('Messages'), findsOneWidget);
-    expect(find.text('No conversations yet'), findsOneWidget);
+    expect(find.text('No messages yet'), findsOneWidget);
   });
 
   testWidgets('ChatThreadScreen pumps and renders without throwing', (tester) async {

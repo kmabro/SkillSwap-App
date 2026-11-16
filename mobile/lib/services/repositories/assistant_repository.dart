@@ -190,7 +190,7 @@ Platform capabilities (SkillSwap mobile app):
 - Home: dashboard with weekly stats, activity feed, popular skills, top exchangers
 - Explore tab: browse the skill catalog and search people by name or username
 - Skills: users list skills they offer and want, each with a category and level (Beginner/Intermediate/Expert)
-- Matches: reciprocal skill matches with a strength percentage; filters by skill, category, level, availability; sorts by best/latest/rating/availability
+- Matches: skill matches between users with a strength percentage; filters by skill, category, level, availability; sorts by best/latest/rating/availability
 - Exchanges: request lifecycle pending -> countered -> accepted -> awaiting_confirmation -> completed, or rejected/terminated; counter-offers let the receiver ask for a different skill
 - Sessions: accepted exchanges get a Jitsi meeting room; Join meeting opens it, presence is tracked with heartbeats, sessions can be scheduled
 - Messaging: direct chat with file attachments, seen receipts, and presence labels

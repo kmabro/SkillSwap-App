@@ -94,7 +94,7 @@ class MatchExplainerSheet extends ConsumerWidget {
             ],
           ),
           Text(
-            'SkillSwap pairs people reciprocally: ${result.candidate.profile.name} '
+            'SkillSwap matches peers together: ${result.candidate.profile.name} '
             'teaches something you want, and you teach something they want. '
             'The strength score measures how well the levels line up.',
             style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
