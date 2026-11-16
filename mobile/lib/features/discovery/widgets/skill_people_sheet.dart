@@ -11,7 +11,7 @@ import '../../../domain/models/skill.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../../services/firebase/firebase_providers.dart';
 import '../../../services/repository_providers.dart';
-import 'vouch_badge.dart';
+import '../../requests/widgets/swap_proposal_sheet.dart';
 
 /// Bottom sheet listing both the people who OFFER a skill (teachers) and
 /// people who WANT to learn it (learners).
@@ -72,6 +72,7 @@ Future<void> showSkillPeopleSheet(
       teachers: teachers,
       learners: learners,
       initialKind: initialKind,
+      ref: ref,
     ),
   );
 }
@@ -90,12 +91,14 @@ class _SkillPeopleSheetDialog extends StatefulWidget {
     required this.teachers,
     required this.learners,
     required this.initialKind,
+    required this.ref,
   });
 
   final Skill skill;
   final List<UserProfile> teachers;
   final List<UserProfile> learners;
   final String initialKind;
+  final WidgetRef ref;
 
   @override
   State<_SkillPeopleSheetDialog> createState() =>
@@ -238,38 +241,124 @@ class _SkillPeopleSheetDialogState extends State<_SkillPeopleSheetDialog> {
                     )
                   : ListView.builder(
                       itemCount: currentList.length,
-                      padding: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                       itemBuilder: (context, index) {
                         final p = currentList[index];
-                        return ListTile(
-                          leading: UserAvatar(profile: p, radius: 20),
-                          title: Text(p.name,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 14)),
-                          subtitle: Row(
+                        final theme = Theme.of(context);
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                                color: theme.colorScheme.outlineVariant),
+                          ),
+                          child: Row(
                             children: [
-                              Flexible(
-                                child: Text('@${p.username}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis),
+                              GestureDetector(
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  context.push('/users/${p.uid}');
+                                },
+                                child: UserAvatar(profile: p, radius: 21),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () {
+                                    Navigator.pop(context);
+                                    context.push('/users/${p.uid}');
+                                  },
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        p.name,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              '@${p.username}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: theme
+                                                    .colorScheme.onSurface
+                                                    .withValues(alpha: 0.6),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          const Icon(Icons.star_rounded,
+                                              size: 13, color: Colors.amber),
+                                          Text(
+                                            p.averageRating != null
+                                                ? p.averageRating!
+                                                    .toStringAsFixed(1)
+                                                : 'New',
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 9, vertical: 6),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(9)),
+                                  backgroundColor: AppTheme.primaryColor,
+                                ),
+                                onPressed: () {
+                                  Navigator.pop(context);
+                                  showSwapProposalSheet(
+                                    context,
+                                    widget.ref,
+                                    p,
+                                    preselectedTheirSkillId:
+                                        isTeachers ? widget.skill.id : null,
+                                    preselectedMySkillId:
+                                        !isTeachers ? widget.skill.id : null,
+                                  );
+                                },
+                                icon: const Icon(Icons.swap_horiz_rounded,
+                                    size: 14),
+                                label: const Text('Swap',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700)),
                               ),
                               const SizedBox(width: 6),
-                              SelfVouchBadge(uid: p.uid),
+                              IconButton(
+                                icon: const Icon(
+                                    Icons.chat_bubble_outline_rounded,
+                                    size: 18),
+                                visualDensity: VisualDensity.compact,
+                                tooltip: 'Chat',
+                                onPressed: () {
+                                  Navigator.pop(context);
+                                  context.push('/chat/${p.uid}');
+                                },
+                              ),
                             ],
                           ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              AvailabilityBadge(status: p.availabilityStatus),
-                              const SizedBox(width: 4),
-                              const Icon(Icons.chevron_right_rounded,
-                                  size: 18, color: Colors.grey),
-                            ],
-                          ),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.push('/users/${p.uid}');
-                          },
                         );
                       },
                     ),

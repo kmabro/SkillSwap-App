@@ -20,6 +20,7 @@ import '../../../domain/models/skill.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../../services/repository_providers.dart';
 import '../../chat/screens/inbox_screen.dart' show userProfileProvider;
+import '../../requests/widgets/swap_proposal_sheet.dart';
 import '../widgets/endorsements_section.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/report_block_sheet.dart';
@@ -213,10 +214,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             const SizedBox(height: 24),
             Padding(
               padding: AppSpacing.page,
-              child: GradientButton(
-                label: 'Message ${profile.name.split(' ').first}',
-                icon: Icons.chat_bubble_rounded,
-                onPressed: () => context.push('/chat/$uid'),
+              child: Column(
+                children: [
+                  GradientButton(
+                    label: 'Propose Skill Swap',
+                    icon: Icons.swap_horiz_rounded,
+                    onPressed: () => showSwapProposalSheet(context, ref, profile),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
+                    label: Text(
+                      'Message ${profile.name.split(' ').first}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    onPressed: () => context.push('/chat/$uid'),
+                  ),
+                ],
               ),
             ),
           ],

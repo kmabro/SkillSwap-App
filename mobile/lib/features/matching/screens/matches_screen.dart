@@ -252,7 +252,6 @@ class _MatchCard extends ConsumerStatefulWidget {
 
 class _MatchCardState extends ConsumerState<_MatchCard> {
   bool _sending = false;
-  bool _pairPickerOpen = false;
   String? _teachId;
   String? _receiveId;
 
@@ -466,99 +465,188 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
             ],
           ),
           const SizedBox(height: 12),
-          // Pair picker (web parity): choose among the valid teach/receive
-          // combinations; the match strength updates live.
-          if (widget.result.pairs.length > 1) ...[
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => setState(() => _pairPickerOpen = !_pairPickerOpen),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+          // Direct Swap Pair Selector (DBMS parity): handles multi-skill overlap
+          Builder(builder: (context) {
+            final teachOptions = <UserSkill>[];
+            for (final p in widget.result.pairs) {
+              if (!teachOptions.any((s) => s.skillId == p.teachSkill.skillId)) {
+                teachOptions.add(p.teachSkill);
+              }
+            }
+            final currentTeach = _effectivePair.teachSkill;
+            final receiveOptions = widget.result.pairs
+                .where((p) => p.teachSkill.skillId == currentTeach.skillId)
+                .map((p) => p.receiveSkill)
+                .toList();
+
+            if (widget.result.pairs.length > 1) {
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryColor.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                      color: AppTheme.primaryColor.withValues(alpha: 0.15)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      _pairPickerOpen ? Icons.expand_less : Icons.expand_more,
-                      size: 18,
-                      color: theme.colorScheme.primary,
+                    Row(
+                      children: [
+                        const Icon(Icons.swap_horiz_rounded,
+                            size: 16, color: AppTheme.primaryColor),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Exchange Combination (${widget.result.pairs.length} options)',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.primaryColor,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      _pairPickerOpen
-                          ? 'Hide skill choices'
-                          : 'Change skills (${widget.result.pairs.length} combos)',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.primary,
-                      ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: currentTeach.skillId,
+                            isExpanded: true,
+                            isDense: true,
+                            decoration: InputDecoration(
+                              labelText: 'You Teach',
+                              labelStyle: const TextStyle(fontSize: 12),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
+                              filled: true,
+                              fillColor: theme.colorScheme.surface,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(
+                                    color: theme.colorScheme.outlineVariant),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(
+                                    color: theme.colorScheme.outlineVariant),
+                              ),
+                            ),
+                            items: [
+                              for (final s in teachOptions)
+                                DropdownMenuItem(
+                                  value: s.skillId,
+                                  child: Text(
+                                    s.skillNameUpper,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() {
+                              _teachId = v;
+                              final next = widget.result.pairs
+                                  .firstWhere((p) => p.teachSkill.skillId == v);
+                              _receiveId = next.receiveSkill.skillId;
+                            }),
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 6),
+                          child: Icon(Icons.arrow_forward_rounded,
+                              size: 16, color: Colors.grey),
+                        ),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _effectivePair.receiveSkill.skillId,
+                            isExpanded: true,
+                            isDense: true,
+                            decoration: InputDecoration(
+                              labelText: 'You Learn',
+                              labelStyle: const TextStyle(fontSize: 12),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
+                              filled: true,
+                              fillColor: theme.colorScheme.surface,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(
+                                    color: theme.colorScheme.outlineVariant),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(
+                                    color: theme.colorScheme.outlineVariant),
+                              ),
+                            ),
+                            items: [
+                              for (final s in receiveOptions)
+                                DropdownMenuItem(
+                                  value: s.skillId,
+                                  child: Text(
+                                    s.skillNameUpper,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                            ],
+                            onChanged: (v) =>
+                                setState(() => _receiveId = v),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
+              );
+            }
+
+            // Single pair
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryColor.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                    color: AppTheme.primaryColor.withValues(alpha: 0.12)),
               ),
-            ),
-            if (_pairPickerOpen)
-              Builder(builder: (context) {
-                final teachOptions = <UserSkill>[];
-                for (final p in widget.result.pairs) {
-                  if (!teachOptions.any((s) =>
-                      s.skillId == p.teachSkill.skillId)) {
-                    teachOptions.add(p.teachSkill);
-                  }
-                }
-                final currentTeach = _effectivePair.teachSkill;
-                final receiveOptions = widget.result.pairs
-                    .where((p) => p.teachSkill.skillId == currentTeach.skillId)
-                    .map((p) => p.receiveSkill)
-                    .toList();
-                return Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: currentTeach.skillId,
-                          isDense: true,
-                          decoration: const InputDecoration(
-                              labelText: 'You teach', isDense: true),
-                          items: [
-                            for (final s in teachOptions)
-                              DropdownMenuItem(
-                                  value: s.skillId,
-                                  child: Text(s.skillNameUpper,
-                                      overflow: TextOverflow.ellipsis)),
-                          ],
-                          onChanged: (v) => setState(() {
-                            _teachId = v;
-                            final next = widget.result.pairs.firstWhere(
-                                (p) => p.teachSkill.skillId == v);
-                            _receiveId = next.receiveSkill.skillId;
-                          }),
-                        ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'You teach: ${_effectivePair.teachSkill.skillNameUpper}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.primaryColor,
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _effectivePair.receiveSkill.skillId,
-                          isDense: true,
-                          decoration: const InputDecoration(
-                              labelText: 'You learn', isDense: true),
-                          items: [
-                            for (final s in receiveOptions)
-                              DropdownMenuItem(
-                                  value: s.skillId,
-                                  child: Text(s.skillNameUpper,
-                                      overflow: TextOverflow.ellipsis)),
-                          ],
-                          onChanged: (v) =>
-                              setState(() => _receiveId = v),
-                        ),
-                      ),
-                    ],
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                );
-              }),
-            const SizedBox(height: 8),
-          ],
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4),
+                    child: Icon(Icons.swap_horiz_rounded,
+                        size: 16, color: Colors.grey),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'You learn: ${_effectivePair.receiveSkill.skillNameUpper}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.secondaryColor,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
           Row(
             children: [
               Expanded(

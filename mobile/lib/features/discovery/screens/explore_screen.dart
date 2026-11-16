@@ -9,10 +9,12 @@ import '../../../core/widgets/branded_loader.dart';
 import '../../../core/widgets/states.dart';
 import '../../../core/widgets/three_d_elements.dart';
 import '../../../core/widgets/user_widgets.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/models/skill.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../../services/firebase/firebase_providers.dart';
 import '../../../services/repository_providers.dart';
+import '../../requests/widgets/swap_proposal_sheet.dart';
 import '../widgets/skill_people_sheet.dart';
 import '../widgets/vouch_badge.dart';
 
@@ -33,6 +35,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   var _searching = false;
 
   String? _selectedCategory;
+  int _selectedTab = 0; // 0 = Skills, 1 = Community Members
 
   @override
   void dispose() {
@@ -119,9 +122,44 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       body: MeshAtmosphere(
         child: Column(
           children: [
+            // Segmented mode switcher: Skills vs Community Members
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppTheme.darkSurface
+                      : Colors.black.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _TabPill(
+                        label: 'Skills',
+                        icon: Icons.school_rounded,
+                        isSelected: _selectedTab == 0,
+                        onTap: () => setState(() => _selectedTab = 0),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: _TabPill(
+                        label: 'Community Members',
+                        icon: Icons.people_alt_rounded,
+                        isSelected: _selectedTab == 1,
+                        onTap: () => setState(() => _selectedTab = 1),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
             // Sticky Search & Filter Header
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: BentoCard(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
@@ -130,7 +168,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   controller: _search,
                   onChanged: (_) => _onSearchChanged(),
                   decoration: InputDecoration(
-                    hintText: 'Search skills, categories, or @username...',
+                    hintText: _selectedTab == 0
+                        ? 'Search skills (e.g. Flutter, Spanish, UI/UX)...'
+                        : 'Search members by name or @username...',
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
@@ -151,15 +191,17 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               ),
             ),
 
-            // Main Body: Search Results OR Catalog Explorer
+            // Main Body: Search Results OR Tab View
             Expanded(
               child: isQuerying
                   ? _buildSearchResults(context, people)
-                  : catalogAsync.when(
-                      loading: () => const SkeletonList(itemCount: 6),
-                      error: (e, _) => ErrorView(error: e),
-                      data: (catalog) => _buildCatalogView(context, catalog),
-                    ),
+                  : (_selectedTab == 0
+                      ? catalogAsync.when(
+                          loading: () => const SkeletonList(itemCount: 6),
+                          error: (e, _) => ErrorView(error: e),
+                          data: (catalog) => _buildCatalogView(context, catalog),
+                        )
+                      : _buildCommunityView(context)),
             ),
           ],
         ),
@@ -284,50 +326,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             ),
           ),
           for (final p in people)
-            BentoCard(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              radius: 16,
-              onTap: () => context.push('/users/${p.uid}'),
-              child: Row(
-                children: [
-                  UserAvatar(profile: p, radius: 20),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          p.name,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w800, fontSize: 14),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '@${p.username} · ★ ${p.averageRating?.toStringAsFixed(1) ?? '—'}',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurface
-                                .withValues(alpha: 0.55),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SelfVouchBadge(uid: p.uid),
-                      const SizedBox(width: 8),
-                      AvailabilityBadge(status: p.availabilityStatus),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            _ExploreUserCard(profile: p),
         ],
       ],
     );
@@ -465,6 +464,315 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 ),
         ),
       ],
+    );
+  }
+
+  Widget _buildCommunityView(BuildContext context) {
+    final topUsersAsync = ref.watch(topUsersProvider);
+    final myUid = ref.watch(currentUidProvider);
+
+    return topUsersAsync.when(
+      loading: () => const SkeletonList(itemCount: 5),
+      error: (e, _) => ErrorView(
+        error: e,
+        onRetry: () => ref.invalidate(topUsersProvider),
+      ),
+      data: (users) {
+        final list = users.where((u) => u.uid != myUid).toList();
+        if (list.isEmpty) {
+          return const EmptyState(
+            icon: Icons.people_outline_rounded,
+            title: 'No community members yet',
+            message: 'Check back soon as more learners join SkillSwap!',
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: () async => ref.invalidate(topUsersProvider),
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            itemCount: list.length,
+            itemBuilder: (context, index) {
+              return _ExploreUserCard(profile: list[index]);
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TabPill extends StatelessWidget {
+  const _TabPill({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? Theme.of(context).colorScheme.surface
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: isSelected ? AppTheme.primaryColor : Colors.grey,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.onSurface
+                    : Colors.grey,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExploreUserCard extends ConsumerWidget {
+  const _ExploreUserCard({required this.profile});
+
+  final UserProfile profile;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final skillsAsync = ref.watch(userSkillsForProvider(profile.uid));
+    final skills = skillsAsync.value ?? const [];
+    final teaches =
+        skills.where((s) => s.kind == SkillKind.offered).take(3).toList();
+    final wants =
+        skills.where((s) => s.kind == SkillKind.wanted).take(3).toList();
+
+    return BentoCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      radius: 18,
+      onTap: () => context.push('/users/${profile.uid}'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              UserAvatar(profile: profile, radius: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.name,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 14.5),
+                    ),
+                    const SizedBox(height: 1),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '@${profile.username}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.55),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        SelfVouchBadge(uid: profile.uid),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  AvailabilityBadge(status: profile.availabilityStatus),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.star_rounded,
+                          size: 14, color: Colors.amber),
+                      const SizedBox(width: 2),
+                      Text(
+                        profile.averageRating != null
+                            ? profile.averageRating!.toStringAsFixed(1)
+                            : 'New',
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (teaches.isNotEmpty || wants.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            if (teaches.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Teaches: ',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.primaryColor,
+                      ),
+                    ),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          for (final t in teaches)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppTheme.primaryColor
+                                    .withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                t.skillNameUpper,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.primaryColor,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (wants.isNotEmpty)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Wants: ',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.secondaryColor,
+                    ),
+                  ),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        for (final w in wants)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppTheme.secondaryColor
+                                  .withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              w.skillNameUpper,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.secondaryColor,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    backgroundColor: AppTheme.primaryColor,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => showSwapProposalSheet(context, ref, profile),
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 15),
+                  label: const Text(
+                    'Propose Swap',
+                    style: TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () => context.push('/chat/${profile.uid}'),
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 14),
+                label: const Text(
+                  'Chat',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
