@@ -655,46 +655,52 @@ class _StatCard extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return BentoCard(
       onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(10, 12, 10, 11),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       radius: 18,
       accentGlow: primaryTint,
-      child: Column(
-        children: [
-          ThreeDIconPlate(
-            icon: icon,
-            size: 36,
-            primaryColor: primaryTint,
-            secondaryColor: secondaryTint,
-            elevation: 4,
-          ),
-          const SizedBox(height: 8),
-          CountUpNumber(
-            value: value,
-            decimals: decimals,
-            fallback: fallback ?? '—',
-            style: const TextStyle(
-              fontSize: 19,
-              height: 1.05,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.4,
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ThreeDIconPlate(
+              icon: icon,
+              size: 36,
+              primaryColor: primaryTint,
+              secondaryColor: secondaryTint,
+              elevation: 4,
             ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.1,
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withValues(alpha: dark ? 0.65 : 0.55),
+            const SizedBox(height: 8),
+            CountUpNumber(
+              value: value,
+              decimals: decimals,
+              fallback: fallback ?? '—',
+              style: const TextStyle(
+                fontSize: 19,
+                height: 1.05,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.1,
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurface
+                    .withValues(alpha: dark ? 0.65 : 0.55),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
