@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/branded_loader.dart';
 import '../../../core/widgets/fade_in.dart';
@@ -10,7 +11,10 @@ import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/states.dart';
 import '../../../core/widgets/three_d_elements.dart';
 import '../../../core/widgets/user_widgets.dart';
+import '../../../domain/enums.dart';
+import '../../../domain/logic/request_lifecycle.dart';
 import '../../../domain/models/exchange_request.dart';
+import '../../../domain/models/skill.dart';
 import '../../../services/repository_providers.dart';
 
 /// Requests inbox with Incoming / Outgoing / Active tabs (web parity).
@@ -112,33 +116,306 @@ class _RequestList extends ConsumerWidget {
 }
 
 /// Status-tinted exchange card: a colored lifecycle band on the left edge,
-/// the partner's avatar, and the teach ⇄ learn pair spelled out.
-class _RequestTile extends StatelessWidget {
+/// the partner's avatar, teach ⇄ learn pair, and direct inline action buttons.
+class _RequestTile extends ConsumerStatefulWidget {
   const _RequestTile({required this.request, required this.myUid});
 
   final ExchangeRequest request;
   final String myUid;
 
   @override
+  ConsumerState<_RequestTile> createState() => _RequestTileState();
+}
+
+class _RequestTileState extends ConsumerState<_RequestTile> {
+  bool _busy = false;
+
+  Future<void> _perform(
+    RequestAction action, {
+    String? counterSkillId,
+    String? counterSkillName,
+  }) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(requestsRepositoryProvider).performAction(
+            widget.request.id,
+            widget.myUid,
+            action: action,
+            counterSkillId: counterSkillId,
+            counterSkillName: counterSkillName,
+          );
+      if (mounted) showAppMessage(context, 'Updated.');
+    } catch (e) {
+      if (mounted) showAppError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _showCounterSheet() async {
+    final senderSkills = await ref
+        .read(skillsRepositoryProvider)
+        .userSkills(widget.request.senderUid);
+    final offered = senderSkills
+        .where((s) => s.kind == SkillKind.offered)
+        .toList();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Counter-offer: ask for a different skill',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+              ),
+            ),
+            if (offered.isEmpty)
+              const ListTile(
+                  title: Text('The sender offers no other skills to pick.')),
+            for (final UserSkill skill in offered)
+              ListTile(
+                leading: const Icon(Icons.school_outlined),
+                title: Text(skill.skillNameUpper),
+                subtitle: Text('${skill.level.label} · ${skill.category}'),
+                enabled: skill.skillId != widget.request.offeredSkillId,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _perform(
+                    RequestAction.counterOffer,
+                    counterSkillId: skill.skillId,
+                    counterSkillName: skill.skillNameUpper,
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInlineActions(
+      BuildContext context, bool iAmSender, String otherUid) {
+    final status = widget.request.status;
+    final hasRated = iAmSender
+        ? widget.request.ratedBySender
+        : widget.request.ratedByReceiver;
+
+    if (_busy) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 10),
+        child: SizedBox(
+          height: 22,
+          width: 22,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+
+    final buttons = <Widget>[];
+
+    // Incoming Pending: Accept, Counter, Decline
+    if (!iAmSender && status == RequestStatus.pending) {
+      buttons.add(
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          ),
+          onPressed: () => _perform(RequestAction.accept),
+          icon: const Icon(Icons.check_rounded, size: 16),
+          label: const Text(
+            'Accept',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+      buttons.add(
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          ),
+          onPressed: _showCounterSheet,
+          child: const Text('Counter', style: TextStyle(fontSize: 12.5)),
+        ),
+      );
+      buttons.add(
+        TextButton(
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            foregroundColor: Theme.of(context).colorScheme.error,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          ),
+          onPressed: () => _perform(RequestAction.reject),
+          child: const Text('Decline', style: TextStyle(fontSize: 12.5)),
+        ),
+      );
+    }
+    // Countered: Sender decides
+    else if (iAmSender && status == RequestStatus.countered) {
+      buttons.add(
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          ),
+          onPressed: () => _perform(RequestAction.acceptCounterOffer),
+          icon: const Icon(Icons.check_rounded, size: 16),
+          label: const Text(
+            'Accept Change',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+      buttons.add(
+        TextButton(
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
+          onPressed: () => _perform(RequestAction.rejectCounterOffer),
+          child: const Text('Decline', style: TextStyle(fontSize: 12.5)),
+        ),
+      );
+    }
+    // Accepted: Active exchange actions
+    else if (status == RequestStatus.accepted) {
+      buttons.add(
+        FilledButton.tonalIcon(
+          style: FilledButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          ),
+          onPressed: () => context.push('/sessions/${widget.request.id}/enter'),
+          icon: const Icon(Icons.videocam_rounded, size: 16),
+          label: const Text(
+            'Join Call',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+      buttons.add(
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          ),
+          onPressed: () => context.push('/chat/$otherUid'),
+          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 15),
+          label: const Text('Chat', style: TextStyle(fontSize: 12.5)),
+        ),
+      );
+      buttons.add(
+        TextButton(
+          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+          onPressed: () => _perform(RequestAction.markComplete),
+          child: const Text('Finish', style: TextStyle(fontSize: 12.5)),
+        ),
+      );
+    }
+    // Awaiting Confirmation
+    else if (status == RequestStatus.awaitingConfirmation) {
+      buttons.add(
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          ),
+          onPressed: () => _perform(RequestAction.confirmCompletion),
+          icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
+          label: const Text(
+            'Confirm Done',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+      buttons.add(
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          ),
+          onPressed: () => context.push('/chat/$otherUid'),
+          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 15),
+          label: const Text('Chat', style: TextStyle(fontSize: 12.5)),
+        ),
+      );
+    }
+    // Completed: Rate & Chat
+    else if (status == RequestStatus.completed) {
+      if (!hasRated) {
+        buttons.add(
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              backgroundColor: const Color(0xFFF59E0B),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            ),
+            onPressed: () =>
+                context.push('/requests/${widget.request.id}/rate'),
+            icon: const Icon(Icons.star_rounded, size: 16),
+            label: const Text(
+              'Rate Swap',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+            ),
+          ),
+        );
+      }
+      buttons.add(
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          ),
+          onPressed: () => context.push('/chat/$otherUid'),
+          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 15),
+          label: const Text('Chat', style: TextStyle(fontSize: 12.5)),
+        ),
+      );
+    }
+
+    if (buttons.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: buttons,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final iAmSender = request.senderUid == myUid;
-    final otherName = iAmSender ? request.receiverName : request.senderName;
+    final iAmSender = widget.request.senderUid == widget.myUid;
+    final otherName =
+        iAmSender ? widget.request.receiverName : widget.request.senderName;
+    final otherUid =
+        iAmSender ? widget.request.receiverUid : widget.request.senderUid;
     final give = iAmSender
-        ? request.effectiveOfferedSkillName
-        : request.effectiveRequestedSkillName;
+        ? widget.request.effectiveOfferedSkillName
+        : widget.request.effectiveRequestedSkillName;
     final get = iAmSender
-        ? request.effectiveRequestedSkillName
-        : request.effectiveOfferedSkillName;
-    final tint = requestStatusTint(request.status, theme.brightness);
+        ? widget.request.effectiveRequestedSkillName
+        : widget.request.effectiveOfferedSkillName;
+    final tint = requestStatusTint(widget.request.status, theme.brightness);
     final successTint = AppTints.success(theme.brightness);
     final infoTint = AppTints.info(theme.brightness);
-    final createdAt = request.createdAt;
+    final createdAt = widget.request.createdAt;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
       child: BentoCard(
-        onTap: () => context.push('/requests/${request.id}'),
+        onTap: () => context.push('/requests/${widget.request.id}'),
         padding: EdgeInsets.zero,
         radius: 20,
         accentGlow: tint.color,
@@ -205,7 +482,8 @@ class _RequestTile extends StatelessWidget {
                           text: 'You learn · $get',
                         ),
                         const SizedBox(height: 10),
-                        RequestStatusChip(status: request.status),
+                        RequestStatusChip(status: widget.request.status),
+                        _buildInlineActions(context, iAmSender, otherUid),
                       ],
                     ),
                   ),

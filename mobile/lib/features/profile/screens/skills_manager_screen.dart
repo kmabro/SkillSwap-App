@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/states.dart';
+import '../../../core/widgets/three_d_elements.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/models/skill.dart';
 import '../../../services/repository_providers.dart';
@@ -27,63 +30,145 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheetState) => Padding(
-          padding: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            top: 16,
-            bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 16,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(kind == SkillKind.offered
-                  ? 'Add a skill you can teach'
-                  : 'Add a skill you want to learn'),
-              const SizedBox(height: 12),
-              TextField(
-                controller: name,
-                autofocus: true,
-                textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Skill name',
-                  helperText: '2–80 characters',
+        builder: (sheetContext, setSheetState) {
+          final theme = Theme.of(sheetContext);
+          return Container(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border.all(color: theme.colorScheme.outlineVariant),
+            ),
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              DropdownButton<SkillLevel>(
-                value: level,
-                isExpanded: true,
-                items: [
-                  for (final l in SkillLevel.values)
-                    DropdownMenuItem(value: l, child: Text(l.label)),
-                ],
-                onChanged: (v) {
-                  if (v != null) setSheetState(() => level = v);
-                },
-              ),
-              const SizedBox(height: 12),
-              DropdownButton<String>(
-                value: category,
-                isExpanded: true,
-                items: [
-                  for (final c in AppConstants.skillCategories)
-                    DropdownMenuItem(value: c, child: Text(c)),
-                ],
-                onChanged: (v) {
-                  if (v != null) setSheetState(() => category = v);
-                },
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () => Navigator.pop(sheetContext, true),
-                child: const Text('Add skill'),
-              ),
-            ],
-          ),
-        ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Icon(
+                      kind == SkillKind.offered
+                          ? Icons.school_rounded
+                          : Icons.lightbulb_rounded,
+                      color: kind == SkillKind.offered
+                          ? AppTheme.primaryColor
+                          : const Color(0xFF00C49F),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        kind == SkillKind.offered
+                            ? 'Add skill you can teach'
+                            : 'Add skill you want to learn',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 17,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: name,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: InputDecoration(
+                    labelText: 'Skill name',
+                    hintText: 'e.g. Python, Flutter, Graphic Design',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    helperText: '2–80 characters',
+                  ),
+                ),
+                const SizedBox(height: 14),
+                InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: 'Proficiency level',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<SkillLevel>(
+                      value: level,
+                      isExpanded: true,
+                      items: [
+                        for (final l in SkillLevel.values)
+                          DropdownMenuItem(value: l, child: Text(l.label)),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setSheetState(() => level = v);
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: 'Category',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: category,
+                      isExpanded: true,
+                      items: [
+                        for (final c in AppConstants.skillCategories)
+                          DropdownMenuItem(value: c, child: Text(c)),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setSheetState(() => category = v);
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: () {
+                    if (name.text.trim().isEmpty) return;
+                    Navigator.pop(sheetContext, true);
+                  },
+                  child: const Text(
+                    'Save Skill',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
     if (confirmed != true) return;
@@ -93,7 +178,7 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
     try {
       await ref.read(skillsRepositoryProvider).addSkill(
             uid: uid,
-            skillName: name.text,
+            skillName: name.text.trim(),
             kind: kind,
             level: level,
             category: category,
@@ -111,15 +196,20 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Remove skill?'),
-        content: Text('Remove ${skill.skillNameUpper} from your '
-            '${skill.kind.value} list?'),
+        content: Text('Remove "${skill.skillNameUpper}" from your '
+            '${skill.kind == SkillKind.offered ? 'teaching' : 'learning'} list?'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Remove')),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remove'),
+          ),
         ],
       ),
     );
@@ -130,9 +220,41 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
             skillId: skill.skillId,
             kind: skill.kind,
           );
+      if (mounted) showAppMessage(context, 'Skill removed.');
     } catch (e) {
       if (mounted) showAppError(context, e);
     }
+  }
+
+  Widget _levelBadge(SkillLevel level) {
+    Color color;
+    switch (level) {
+      case SkillLevel.beginner:
+        color = const Color(0xFF3B82F6);
+        break;
+      case SkillLevel.intermediate:
+        color = AppTheme.primaryColor;
+        break;
+      case SkillLevel.expert:
+        color = const Color(0xFF10B981);
+        break;
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Text(
+        level.label,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
   }
 
   @override
@@ -142,37 +264,48 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
       length: 2,
       child: Builder(
         builder: (context) {
-          // One Add button that follows the active tab — labelled so it's
-          // obvious which list it appends to.
           final tabController = DefaultTabController.of(context);
           return AnimatedBuilder(
             animation: tabController,
             builder: (context, _) {
               final teaching = tabController.index == 0;
+              final kind = teaching ? SkillKind.offered : SkillKind.wanted;
               return Scaffold(
                 appBar: AppBar(
-                  title: const Text('My skills'),
-                  bottom: const TabBar(tabs: [
-                    Tab(text: 'I can teach'),
-                    Tab(text: 'I want to learn'),
-                  ]),
+                  title: const Text('My Skills'),
+                  bottom: const TabBar(
+                    tabs: [
+                      Tab(text: 'I can teach'),
+                      Tab(text: 'I want to learn'),
+                    ],
+                  ),
                 ),
                 floatingActionButton: FloatingActionButton.extended(
                   heroTag: 'add-skill',
-                  onPressed: () =>
-                      _add(teaching ? SkillKind.offered : SkillKind.wanted),
-                  icon: const Icon(Icons.add),
+                  onPressed: () => _add(kind),
+                  icon: const Icon(Icons.add_rounded),
                   label: Text(teaching ? 'Teach a skill' : 'Learn a skill'),
                 ),
-                body: skills.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (e, _) => Center(child: Text('$e')),
-                  data: (list) => TabBarView(
-                    children: [
-                      _list(list.where((s) => s.kind == SkillKind.offered)),
-                      _list(list.where((s) => s.kind == SkillKind.wanted)),
-                    ],
+                body: MeshAtmosphere(
+                  child: skills.when(
+                    loading: () => const Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                    error: (e, _) => ErrorView(error: e),
+                    data: (list) {
+                      final offered = list
+                          .where((s) => s.kind == SkillKind.offered)
+                          .toList();
+                      final wanted = list
+                          .where((s) => s.kind == SkillKind.wanted)
+                          .toList();
+                      return TabBarView(
+                        children: [
+                          _buildSkillList(SkillKind.offered, offered),
+                          _buildSkillList(SkillKind.wanted, wanted),
+                        ],
+                      );
+                    },
                   ),
                 ),
               );
@@ -183,22 +316,129 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
     );
   }
 
-  Widget _list(Iterable<UserSkill> skills) {
+  Widget _buildSkillList(SkillKind kind, List<UserSkill> skills) {
+    if (skills.isEmpty) {
+      return Center(
+        child: EmptyState(
+          icon: kind == SkillKind.offered
+              ? Icons.school_outlined
+              : Icons.lightbulb_outline,
+          title: kind == SkillKind.offered
+              ? 'No teaching skills yet'
+              : 'No learning skills yet',
+          message: kind == SkillKind.offered
+              ? 'Add skills you know well to get matched with people who want to learn.'
+              : 'Add skills you want to learn to discover mentors and peers.',
+          action: FilledButton.icon(
+            onPressed: () => _add(kind),
+            icon: const Icon(Icons.add_rounded),
+            label: Text(kind == SkillKind.offered
+                ? 'Add Teaching Skill'
+                : 'Add Learning Skill'),
+          ),
+        ),
+      );
+    }
+
+    final theme = Theme.of(context);
+    final isOffered = kind == SkillKind.offered;
+
     return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 80),
       children: [
+        // Capacity indicator banner
         Padding(
-          padding: const EdgeInsets.all(12),
-          child: Text(
-              '${skills.length}/${AppConstants.maxSkillsPerList} skills'),
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            children: [
+              Text(
+                '${skills.length} of ${AppConstants.maxSkillsPerList} skills added',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                ),
+              ),
+              const Spacer(),
+              if (skills.length < AppConstants.maxSkillsPerList)
+                Text(
+                  '${AppConstants.maxSkillsPerList - skills.length} slots left',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.primaryColor,
+                  ),
+                ),
+            ],
+          ),
         ),
         for (final skill in skills)
-          ListTile(
-            leading: const Icon(Icons.school_outlined),
-            title: Text(skill.skillNameUpper),
-            subtitle: Text('${skill.level.label} · ${skill.category}'),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => _remove(skill),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: BentoCard(
+              padding: const EdgeInsets.all(14),
+              radius: 18,
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: (isOffered
+                              ? AppTheme.primaryColor
+                              : const Color(0xFF00C49F))
+                          .withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      isOffered
+                          ? Icons.school_rounded
+                          : Icons.lightbulb_rounded,
+                      color: isOffered
+                          ? AppTheme.primaryColor
+                          : const Color(0xFF00C49F),
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          skill.skillNameUpper,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            _levelBadge(skill.level),
+                            const SizedBox(width: 8),
+                            Text(
+                              skill.category,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurface
+                                    .withValues(alpha: 0.6),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Remove skill',
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      color: theme.colorScheme.error.withValues(alpha: 0.75),
+                      size: 22,
+                    ),
+                    onPressed: () => _remove(skill),
+                  ),
+                ],
+              ),
             ),
           ),
       ],

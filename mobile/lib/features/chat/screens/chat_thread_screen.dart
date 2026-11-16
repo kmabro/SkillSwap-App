@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -133,7 +134,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     Uint8List? bytes;
     if (file.bytes != null) {
       bytes = file.bytes;
-    } else if (file.path != null) {
+    } else if (!kIsWeb && file.path != null) {
       bytes = await File(file.path!).readAsBytes();
     }
     if (bytes == null) return;
