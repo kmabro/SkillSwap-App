@@ -198,45 +198,6 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
       appBar: AppBar(
         actions: [
           IconButton(
-            icon: const Icon(Icons.videocam_rounded),
-            tooltip: 'Launch Video Exchange (Jitsi Meet)',
-            onPressed: () {
-              final roomName = 'skillswap-${conversationId.replaceAll('_', '-')}';
-              final url = 'https://meet.jit.si/$roomName';
-              showDialog<void>(
-                context: context,
-                builder: (dCtx) => AlertDialog(
-                  title: const Row(
-                    children: [
-                      Icon(Icons.video_camera_front_rounded, color: AppTheme.primaryColor),
-                      SizedBox(width: 8),
-                      Text('SkillSwap Video Meet'),
-                    ],
-                  ),
-                  content: Text(
-                    'Start live skill exchange session with ${other.value?.name ?? 'your partner'}?\n\nRoom: $roomName',
-                    style: const TextStyle(fontSize: 14),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dCtx),
-                      child: const Text('Cancel'),
-                    ),
-                    FilledButton.icon(
-                      onPressed: () async {
-                        Navigator.pop(dCtx);
-                        final uri = Uri.parse(url);
-                        await launchUrl(uri, mode: LaunchMode.externalApplication);
-                      },
-                      icon: const Icon(Icons.launch_rounded, size: 16),
-                      label: const Text('Join Room'),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-          IconButton(
             icon: Icon(_searching ? Icons.search_off : Icons.search),
             tooltip: 'Search in conversation',
             onPressed: () => setState(() {
@@ -288,8 +249,18 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
             ),
           Expanded(
             child: messages.when(
-              loading: () => const LoadingView(),
-              error: (e, _) => ErrorView(error: e),
+              loading: () => const Center(
+                child: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+              ),
+              error: (_, __) => const EmptyState(
+                icon: Icons.forum_outlined,
+                title: 'Say hello!',
+                message: 'Messages are private between you two.',
+              ),
               data: (allMessages) {
                 final query = _searchQuery.trim().toLowerCase();
                 final list = query.isEmpty

@@ -108,10 +108,6 @@ class FirebaseChatRepository implements ChatRepository {
     }
     try {
       final convRef = _db.collection('conversations').doc(conversationId);
-      final snap = await convRef.get();
-      if (snap.exists && snap.data() != null) {
-        return Conversation.fromFirestore(snap.id, snap.data()!);
-      }
       final data = {
         'participants': participants,
         'lastMessagePreview': '',
@@ -134,34 +130,53 @@ class FirebaseChatRepository implements ChatRepository {
   }
 
   @override
-  Stream<Conversation?> watchConversation(String conversationId) {
-    if (conversationId.isEmpty) return Stream.value(null);
-    return _db
-        .collection('conversations')
-        .doc(conversationId)
-        .snapshots()
-        .map((doc) =>
-            doc.exists ? Conversation.fromFirestore(doc.id, doc.data()!) : null)
-        .handleError((_) => null);
+  Stream<Conversation?> watchConversation(String conversationId) async* {
+    if (conversationId.isEmpty) {
+      yield null;
+      return;
+    }
+    yield null;
+    try {
+      final stream = _db
+          .collection('conversations')
+          .doc(conversationId)
+          .snapshots();
+      await for (final doc in stream) {
+        yield doc.exists
+            ? Conversation.fromFirestore(doc.id, doc.data()!)
+            : null;
+      }
+    } catch (_) {
+      yield null;
+    }
   }
 
   @override
   Stream<List<ChatMessage>> watchMessages(String conversationId,
-      {int limit = 40}) {
-    if (conversationId.isEmpty) return Stream.value(const <ChatMessage>[]);
-    return _db
-        .collection('conversations')
-        .doc(conversationId)
-        .collection('messages')
-        .orderBy('createdAt', descending: true)
-        .limit(limit)
-        .snapshots()
-        .map((snap) {
-      final list = snap.docs
-          .map((d) => ChatMessage.fromFirestore(d.id, d.data()))
-          .toList();
-      return list.reversed.toList(); // oldest → newest for the thread UI
-    }).handleError((_) => <ChatMessage>[]);
+      {int limit = 40}) async* {
+    if (conversationId.isEmpty) {
+      yield const <ChatMessage>[];
+      return;
+    }
+    // Yield an empty list immediately so the UI is never stuck on a perpetual spinner
+    yield const <ChatMessage>[];
+    try {
+      final stream = _db
+          .collection('conversations')
+          .doc(conversationId)
+          .collection('messages')
+          .orderBy('createdAt', descending: true)
+          .limit(limit)
+          .snapshots();
+      await for (final snap in stream) {
+        final list = snap.docs
+            .map((d) => ChatMessage.fromFirestore(d.id, d.data()))
+            .toList();
+        yield list.reversed.toList(); // oldest → newest for the thread UI
+      }
+    } catch (_) {
+      yield const <ChatMessage>[];
+    }
   }
 
   @override
