@@ -1,0 +1,855 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../core/routing/app_router.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/haptics.dart';
+import '../../../core/widgets/states.dart';
+import '../../../domain/logic/trust_metrics.dart';
+import '../../../domain/models/chat_message.dart';
+import '../../../services/ai/ai_service.dart';
+import '../../../services/offline/offline_queue.dart';
+import '../../../services/repository_providers.dart';
+import '../widgets/smart_replies_bar.dart';
+import 'inbox_screen.dart' show userProfileProvider;
+
+class ChatThreadScreen extends ConsumerStatefulWidget {
+  const ChatThreadScreen({super.key, required this.otherUid});
+
+  final String otherUid;
+
+  @override
+  ConsumerState<ChatThreadScreen> createState() => _ChatThreadScreenState();
+}
+
+class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
+  final _controller = TextEditingController();
+  final _scrollController = ScrollController();
+  bool _sending = false;
+  bool _searching = false;
+  String _searchQuery = '';
+  String? _markedReadFor;
+
+  /// Last typing heartbeat sent to Firestore (throttle: one per 3 s).
+  DateTime? _lastTypingPing;
+
+  /// Rebuilds the header once per second while the peer is typing — the
+  /// conversation doc only re-emits on writes, so without this the
+  /// "typing…" label would stick until the next doc change.
+  Timer? _typingDecayTimer;
+
+  static final _conversationLimitProvider =
+      StateProvider<int>((ref) => 40);
+
+  @override
+  void dispose() {
+    _typingDecayTimer?.cancel();
+    _controller.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Typing heartbeat on text changes, at most once every 3 s — the reader
+  /// considers a heartbeat fresh for 8 s (Conversation.typingWindow), so a
+  /// 3 s cadence keeps the indicator alive without flooding the doc.
+  void _onComposerChanged(String text) {
+    final myUid = ref.read(currentUidProvider);
+    if (myUid == null || myUid.isEmpty || text.trim().isEmpty) return;
+    final now = DateTime.now();
+    final last = _lastTypingPing;
+    if (last != null && now.difference(last) < const Duration(seconds: 3)) {
+      return;
+    }
+    _lastTypingPing = now;
+    ref
+        .read(chatRepositoryProvider)
+        .setTyping(Conversation.conversationIdFor(myUid, widget.otherUid), myUid)
+        .ignore();
+  }
+
+  /// Starts/stops the 1 s decay poll depending on whether the label shows.
+  void _maintainTypingDecayTimer(bool otherTyping) {
+    if (otherTyping && _typingDecayTimer == null) {
+      _typingDecayTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else if (!otherTyping && _typingDecayTimer != null) {
+      _typingDecayTimer?.cancel();
+      _typingDecayTimer = null;
+    }
+  }
+
+  Future<void> _send({Uint8List? attachmentBytes, String? attachmentName}) async {
+    final myUid = ref.read(currentUidProvider);
+    if (myUid == null) return;
+    if (_sending) return;
+    unawaited(HapticFeedback.lightImpact());
+    setState(() => _sending = true);
+    try {
+      await ref.read(chatRepositoryProvider).sendMessage(
+            myUid: myUid,
+            otherUid: widget.otherUid,
+            text: _controller.text,
+            attachmentBytes: attachmentBytes,
+            attachmentName: attachmentName,
+          );
+      _controller.clear();
+    } catch (e) {
+      // A Firestore transaction cannot be queued by the SDK, so an offline
+      // send fails outright. Keep text messages (no attachment) in the durable
+      // queue instead of losing what the user typed.
+      if (isOfflineError(e) && attachmentBytes == null) {
+        final text = _controller.text.trim();
+        if (text.isNotEmpty) {
+          await OfflineQueue.add('chat_message', {
+            'uid': myUid,
+            'otherUid': widget.otherUid,
+            'text': text,
+          });
+          _controller.clear();
+        }
+        if (mounted) {
+          showAppMessage(context,
+              'You are offline — message queued and it will send automatically.');
+        }
+      } else if (mounted) {
+        showAppError(context, e);
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _pickAttachment() async {
+    final result = await FilePicker.platform.pickFiles();
+    if (result == null) return;
+    final file = result.files.single;
+    Uint8List? bytes;
+    if (file.bytes != null) {
+      bytes = file.bytes;
+    } else if (file.path != null) {
+      bytes = await File(file.path!).readAsBytes();
+    }
+    if (bytes == null) return;
+    await _send(attachmentBytes: bytes, attachmentName: file.name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final myUid = ref.watch(currentUidProvider) ?? '';
+    final other = ref.watch(userProfileProvider(widget.otherUid));
+    final conversationId =
+        Conversation.conversationIdFor(myUid, widget.otherUid);
+    final limit = ref.watch(_conversationLimitProvider);
+    final messages =
+        ref.watch(messagesProvider((conversationId, limit)));
+    final conversation =
+        ref.watch(threadConversationProvider(conversationId)).value;
+    final otherTyping =
+        myUid.isNotEmpty && (conversation?.isOtherTyping(myUid) ?? false);
+    _maintainTypingDecayTimer(otherTyping);
+
+    // Mark read on open — once per conversation, not on every rebuild
+    // (typing indicators and skeletons would otherwise re-fire it).
+    if (myUid.isNotEmpty && _markedReadFor != conversationId) {
+      _markedReadFor = conversationId;
+      Future.microtask(() {
+        ref
+            .read(chatRepositoryProvider)
+            .markConversationRead(conversationId, myUid);
+      });
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.videocam_rounded),
+            tooltip: 'Launch Video Exchange (Jitsi Meet)',
+            onPressed: () {
+              final roomName = 'skillswap-${conversationId.replaceAll('_', '-')}';
+              final url = 'https://meet.jit.si/$roomName';
+              showDialog<void>(
+                context: context,
+                builder: (dCtx) => AlertDialog(
+                  title: const Row(
+                    children: [
+                      Icon(Icons.video_camera_front_rounded, color: AppTheme.primaryColor),
+                      SizedBox(width: 8),
+                      Text('SkillSwap Video Meet'),
+                    ],
+                  ),
+                  content: Text(
+                    'Start live skill exchange session with ${other.value?.name ?? 'your partner'}?\n\nRoom: $roomName',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dCtx),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(dCtx);
+                        final uri = Uri.parse(url);
+                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      },
+                      icon: const Icon(Icons.launch_rounded, size: 16),
+                      label: const Text('Join Room'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          IconButton(
+            icon: Icon(_searching ? Icons.search_off : Icons.search),
+            tooltip: 'Search in conversation',
+            onPressed: () => setState(() {
+              _searching = !_searching;
+              if (!_searching) _searchQuery = '';
+            }),
+          ),
+        ],
+        title: other.when(
+          loading: () => const Text('Chat'),
+          error: (_, __) => const Text('Chat'),
+          data: (user) => Column(
+            children: [
+              Text(user?.name ?? 'User',
+                  style: const TextStyle(fontSize: 16)),
+              if (otherTyping)
+                // Peer heartbeat is fresh — replace the presence label.
+                Text('typing…',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.primary,
+                    ))
+              else
+                Text(
+                  Presence.label(user?.lastSeenAt, DateTime.now()),
+                  style: const TextStyle(fontSize: 11),
+                ),
+            ],
+          ),
+        ),
+      ),
+      body: Column(
+        children: [
+          if (_searching)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: TextField(
+                autofocus: true,
+                onChanged: (v) => setState(() => _searchQuery = v),
+                decoration: const InputDecoration(
+                  hintText: 'Search this conversation…',
+                  prefixIcon: Icon(Icons.search),
+                  isDense: true,
+                ),
+              ),
+            ),
+          Expanded(
+            child: messages.when(
+              loading: () => const LoadingView(),
+              error: (e, _) => ErrorView(error: e),
+              data: (allMessages) {
+                final query = _searchQuery.trim().toLowerCase();
+                final list = query.isEmpty
+                    ? allMessages
+                    : allMessages
+                        .where((m) =>
+                            m.text.toLowerCase().contains(query))
+                        .toList();
+                if (list.isEmpty) {
+                  return query.isEmpty
+                      ? const EmptyState(
+                          icon: Icons.forum_outlined,
+                          title: 'Say hello!',
+                          message: 'Messages are private between you two.',
+                        )
+                      : const EmptyState(
+                          icon: Icons.search_off,
+                          title: 'No matches',
+                          message: 'Try a different word.',
+                        );
+                }
+                return ListView.builder(
+                  controller: _scrollController,
+                  reverse: false,
+                  addAutomaticKeepAlives: false,
+                  itemCount: list.length,
+                  itemBuilder: (context, i) {
+                    final message = list[i];
+                    return _MessageBubble(
+                        message: message, myUid: myUid);
+                  },
+                );
+              },
+            ),
+          ),
+          SmartRepliesBar(
+            conversationId: conversationId,
+            myUid: myUid,
+            otherUid: widget.otherUid,
+            messages: messages.value ?? const [],
+            onPick: (reply) {
+              _controller.text = reply;
+              _controller.selection = TextSelection.fromPosition(
+                  TextPosition(offset: reply.length));
+            },
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      icon: const Icon(Icons.attach_file_rounded, color: AppTheme.primaryColor),
+                      tooltip: 'Attach file',
+                      onPressed: _sending ? null : _pickAttachment,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                      ),
+                      child: TextField(
+                        controller: _controller,
+                        minLines: 1,
+                        maxLines: 4,
+                        textInputAction: TextInputAction.send,
+                        onChanged: _onComposerChanged,
+                        onSubmitted: (_) => _send(),
+                        decoration: const InputDecoration(
+                          hintText: 'Message…',
+                          isDense: true,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    decoration: const BoxDecoration(
+                      gradient: AppGradients.brand,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      icon: _sending
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(Icons.send, color: Colors.white, size: 20),
+                      onPressed: _sending ? null : () => _send(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Emoji choices offered by the long-press reaction sheet.
+const _reactionEmojis = ['👍', '❤️', '😂', '😮', '✨'];
+
+class _MessageBubble extends ConsumerWidget {
+  const _MessageBubble({required this.message, required this.myUid});
+
+  final ChatMessage message;
+  final String myUid;
+
+  String get _conversationId =>
+      Conversation.conversationIdFor(message.senderUid, message.receiverUid);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (message.isSystem) {
+      return Align(
+        alignment: Alignment.center,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 40),
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+          decoration: BoxDecoration(
+            color: Colors.blueGrey.shade100,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            message.text.replaceFirst(RegExp(r'^\[SYSTEM\]\s*'), ''),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 12, color: Colors.blueGrey.shade800, fontStyle: FontStyle.italic),
+          ),
+        ),
+      );
+    }
+
+    // Unsent: small centered italic placeholder — no text, attachment or
+    // timestamp is shown, and no actions are offered.
+    if (message.isDeleted) {
+      return Align(
+        alignment: Alignment.center,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 40),
+          child: Text(
+            'Message unsent',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              fontStyle: FontStyle.italic,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final mine = message.senderUid == myUid;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bubbleColor = mine ? null : (isDark ? const Color(0xFF261C38) : const Color(0xFFF3EEFA));
+    final bubbleBorder = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.05);
+    final visibleReactions = message.reactions.entries
+        .where((entry) => entry.value.isNotEmpty)
+        .toList();
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Column(
+        crossAxisAlignment:
+            mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GestureDetector(
+            onLongPress: () => _showActions(context, ref),
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 3.5, horizontal: 12),
+              padding:
+                  const EdgeInsets.symmetric(vertical: 9, horizontal: 14),
+              constraints: BoxConstraints(
+                  maxWidth: MediaQuery.of(context).size.width * 0.74),
+              decoration: BoxDecoration(
+                gradient: mine ? AppGradients.brand : null,
+                color: bubbleColor,
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(18),
+                  topRight: const Radius.circular(18),
+                  bottomLeft: Radius.circular(mine ? 18 : 4),
+                  bottomRight: Radius.circular(mine ? 4 : 18),
+                ),
+                border: mine ? null : Border.all(color: bubbleBorder),
+                boxShadow: [
+                  BoxShadow(
+                    color: mine
+                        ? AppTheme.primaryColor.withValues(alpha: 0.22)
+                        : Colors.black.withValues(alpha: 0.04),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment:
+                    mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                children: [
+                  if (message.text.isNotEmpty)
+                    Text(
+                      message.text,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        height: 1.35,
+                        color: mine
+                            ? Colors.white
+                            : (isDark ? AppTheme.darkText : AppTheme.textColor),
+                      ),
+                    ),
+                  if (message.attachmentUrl != null &&
+                      message.attachmentUrl!.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    if (message.attachmentType == 'image')
+                      GestureDetector(
+                        onTap: () =>
+                            _openAttachment(context, message.attachmentUrl!, isImage: true),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 220),
+                            child: Image.network(
+                              message.attachmentUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  const Icon(Icons.broken_image_rounded, size: 36),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      InkWell(
+                        onTap: () =>
+                            _openAttachment(context, message.attachmentUrl!),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: mine ? 0.15 : 0.05),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.attach_file_rounded,
+                                  size: 16,
+                                  color: mine ? Colors.white : AppTheme.primaryColor),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  'Open attachment (${message.attachmentType ?? 'file'})',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: mine ? Colors.white : AppTheme.primaryColor,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                  const SizedBox(height: 3),
+                  Text(
+                    _time(message.createdAt),
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w500,
+                      color: mine ? Colors.white70 : (isDark ? Colors.white54 : Colors.black45),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (visibleReactions.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
+              child: Wrap(
+                spacing: 4,
+                runSpacing: 2,
+                children: [
+                  for (final entry in visibleReactions)
+                    _ReactionChip(
+                      emoji: entry.key,
+                      count: entry.value.length,
+                      highlighted: entry.value.contains(myUid),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Long-press sheet: emoji reactions (plus remove when I have one) and,
+  /// for my own messages, unsend.
+  Future<void> _showActions(BuildContext context, WidgetRef ref) {
+    final mine = message.senderUid == myUid;
+    final myReaction = message.myReaction(myUid);
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (final emoji in _reactionEmojis)
+                    IconButton(
+                      iconSize: 28,
+                      tooltip: 'React $emoji',
+                      onPressed: () => _react(sheetContext, ref, emoji),
+                      icon: Text(emoji,
+                          style: const TextStyle(fontSize: 24)),
+                    ),
+                ],
+              ),
+            ),
+            if (myReaction != null)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.heart_broken_outlined),
+                title: Text('Remove reaction ($myReaction)'),
+                onTap: () => _react(sheetContext, ref, myReaction),
+              ),
+            if (mine)
+              ListTile(
+                dense: true,
+                leading: Icon(Icons.undo_outlined,
+                    color: Theme.of(sheetContext).colorScheme.error),
+                title: const Text('Unsend'),
+                onTap: () => _unsend(sheetContext, ref, context),
+              ),
+            if (!message.isSystem && message.text.trim().isNotEmpty)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.translate),
+                title: const Text('Translate'),
+                onTap: () => _translate(sheetContext, ref, context),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// AI translation of the message, shown in a dialog. Targets the device
+  /// language; fails soft with the usual error surfaces.
+  Future<void> _translate(
+      BuildContext sheetContext, WidgetRef ref, BuildContext bubbleContext) async {
+    Haptics.light();
+    final locale =
+        WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+    const languageNames = {
+      'en': 'English', 'ur': 'Urdu', 'hi': 'Hindi', 'es': 'Spanish',
+      'fr': 'French', 'de': 'German', 'ar': 'Arabic', 'zh': 'Chinese',
+      'tr': 'Turkish', 'id': 'Indonesian', 'pt': 'Portuguese', 'ru': 'Russian',
+    };
+    final target = languageNames[locale] ?? 'English';
+    Navigator.of(sheetContext).pop();
+    if (!bubbleContext.mounted) return;
+    // Show a loading dialog whose context we own for the whole flow.
+    BuildContext? loadingContext;
+    unawaited(showDialog<void>(
+      context: bubbleContext,
+      builder: (dialogCtx) {
+        loadingContext = dialogCtx;
+        return AlertDialog(
+        title: Text('Translate to $target'),
+        content: SizedBox(
+          height: 72,
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(strokeWidth: 2),
+                const SizedBox(height: 12),
+                Text('Translating…',
+                    style: TextStyle(
+                        fontSize: 12.5, color: Colors.grey.shade600)),
+              ],
+            ),
+          ),
+        ),
+      );
+      },
+    ));
+    String? translated;
+    Object? failure;
+    try {
+      translated =
+          await ref.read(aiServiceProvider).translate(message.text, target);
+    } on AiException catch (e) {
+      failure = e;
+    } catch (e) {
+      failure = e;
+    }
+    final loadingCtx = loadingContext;
+    if (loadingCtx != null && loadingCtx.mounted) {
+      Navigator.of(loadingCtx).pop();
+    }
+    if (!bubbleContext.mounted) return;
+    final result = translated;
+    if (result != null) {
+      unawaited(showDialog<void>(
+        context: bubbleContext,
+        builder: (resultContext) => AlertDialog(
+          title: Text('$target translation'),
+          content: Text(result,
+              style: const TextStyle(fontSize: 15, height: 1.45)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(resultContext),
+              child: const Text('Close'),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: result));
+                Navigator.pop(resultContext);
+              },
+              icon: const Icon(Icons.copy, size: 18),
+              label: const Text('Copy'),
+            ),
+          ],
+        ),
+      ));
+    } else if (failure != null) {
+      showAppError(bubbleContext, failure);
+    }
+  }
+
+  void _react(BuildContext sheetContext, WidgetRef ref, String emoji) {
+    Navigator.of(sheetContext).pop();
+    Haptics.selection();
+    ref
+        .read(chatRepositoryProvider)
+        .toggleReaction(_conversationId, message.id, myUid, emoji)
+        .ignore(); // optimistic: the stream re-renders the chip
+  }
+
+  Future<void> _unsend(
+      BuildContext sheetContext, WidgetRef ref, BuildContext bubbleContext) {
+    Navigator.of(sheetContext).pop();
+    Haptics.light();
+    return ref
+        .read(chatRepositoryProvider)
+        .unsendMessage(_conversationId, message.id, myUid)
+        .catchError((Object e) {
+      if (bubbleContext.mounted) showAppError(bubbleContext, e);
+    });
+  }
+
+  String _time(DateTime? t) {
+    if (t == null) return '';
+    final local = t.toLocal();
+    return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _openAttachment(BuildContext context, String url, {bool isImage = false}) async {
+    if (isImage) {
+      unawaited(showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          backgroundColor: Colors.black.withValues(alpha: 0.92),
+          insetPadding: const EdgeInsets.all(12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: Stack(
+            alignment: Alignment.topRight,
+            children: [
+              Center(
+                child: InteractiveViewer(
+                  maxScale: 4.0,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.network(url, fit: BoxFit.contain),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: CircleAvatar(
+                  backgroundColor: Colors.black54,
+                  child: IconButton(
+                    icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ));
+      return;
+    }
+    final uri = Uri.tryParse(url);
+    final opened = uri != null &&
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open attachment.')),
+      );
+    }
+  }
+}
+
+/// Tiny pill under a bubble: emoji plus a count once more than one user
+/// picked it; filled when the count includes me.
+class _ReactionChip extends StatelessWidget {
+  const _ReactionChip({
+    required this.emoji,
+    required this.count,
+    required this.highlighted,
+  });
+
+  final String emoji;
+  final int count;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: highlighted
+            ? scheme.primary
+            : scheme.primary.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 12)),
+          if (count > 1) ...[
+            const SizedBox(width: 3),
+            Text(
+              '$count',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: highlighted ? scheme.onPrimary : scheme.primary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Messages stream for a conversation, parameterized by page limit.
+final messagesProvider = StreamProvider.autoDispose
+    .family<List<ChatMessage>, (String, int)>((ref, params) {
+  return ref
+      .watch(chatRepositoryProvider)
+      .watchMessages(params.$1, limit: params.$2);
+});
+
+/// Live conversation doc for the open thread — drives the typing indicator
+/// (typingA/typingB heartbeats on the conversation document).
+final threadConversationProvider = StreamProvider.autoDispose
+    .family<Conversation?, String>((ref, conversationId) {
+  return ref
+      .watch(chatRepositoryProvider)
+      .watchConversation(conversationId);
+});

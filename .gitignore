@@ -37,3 +37,42 @@ static/report_uploads/*
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Flutter mobile app (mobile/)
+mobile/.dart_tool/
+mobile/.flutter-plugins*
+mobile/build/
+mobile/.firebase/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/app/google-services.json
+mobile/ios/Flutter/Flutter-*.framework
+mobile/coverage/
+mobile/lib/generated/
+mobile/firebase_options.dart
+*.apk
+*.aab
+
+# Android release signing (upload keystore + passwords)
+mobile/android/key.properties
+mobile/android/key/
+*.jks
+*.keystore
+
+# Firebase service account (NEVER commit)
+tools/email-service/service-account.json
+
+# Real Firebase/Groq config values (template: app_config_values_example.dart).
+# Contains the Groq API key — a true secret. NEVER commit this file.
+mobile/lib/core/config/app_config_values.dart
+
+# Firebase CLI local state
+.firebase/
+firebase-debug.log
+
+# IDE
+.idea/
+
+# Local notes and projects
+zzz.txt
+DBMS Project/

@@ -1,0 +1,251 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../core/constants/app_constants.dart';
+import '../../core/errors/failures.dart';
+import '../../domain/enums.dart';
+import '../../domain/logic/validators.dart';
+import '../../domain/models/skill.dart';
+import '../firebase/firebase_bootstrap.dart';
+import '../push/push_relay.dart';
+import 'user_repository.dart';
+
+abstract class SkillsRepository {
+  Stream<List<UserSkill>> watchUserSkills(String uid);
+  Future<List<UserSkill>> userSkills(String uid);
+
+  /// Adds a skill to the user's offered/wanted list. Creates the catalog
+  /// entry on first use; rejects blocked skills, duplicates and list overflow.
+  Future<UserSkill> addSkill({
+    required String uid,
+    required String skillName,
+    required SkillKind kind,
+    required SkillLevel level,
+    required String category,
+  });
+
+  Future<void> removeSkill({
+    required String uid,
+    required String skillId,
+    required SkillKind kind,
+  });
+
+  /// Catalog browse/search. Firestore supports prefix search natively; the
+  /// [query] is used as a case-insensitive prefix on the uppercase name.
+  Future<List<Skill>> searchCatalog(String query, {int limit = 50});
+
+  /// Sample of everyone's wanted skills (bounded) — powers the demand radar.
+  Future<List<UserSkill>> wantedSkillsSample({int limit = 500});
+  Stream<List<Skill>> watchCatalog({int limit = 60});
+}
+
+class FirebaseSkillsRepository implements SkillsRepository {
+  FirebaseSkillsRepository(this._bootstrap);
+
+  final FirebaseBootstrap _bootstrap;
+
+  FirebaseFirestore get _db => _bootstrap.firestore;
+
+  @override
+  Stream<List<UserSkill>> watchUserSkills(String uid) {
+    return _db
+        .collection('userSkills')
+        .where('uid', isEqualTo: uid)
+        .snapshots()
+        .map((snap) =>
+            snap.docs.map((d) => UserSkill.fromFirestore(d.id, d.data())).toList());
+  }
+
+  @override
+  Future<List<UserSkill>> userSkills(String uid) async {
+    final snap = await _db
+        .collection('userSkills')
+        .where('uid', isEqualTo: uid)
+        .get();
+    return snap.docs.map((d) => UserSkill.fromFirestore(d.id, d.data())).toList();
+  }
+
+  @override
+  Future<UserSkill> addSkill({
+    required String uid,
+    required String skillName,
+    required SkillKind kind,
+    required SkillLevel level,
+    required String category,
+  }) async {
+    final nameError = Validators.skillName(skillName);
+    if (nameError != null) throw ValidationFailure(nameError);
+
+    final nameUpper = Validators.normalizeSkillName(skillName);
+    final skillId = skillDocumentId(nameUpper);
+    final skillRef = _db.collection('skills').doc(skillId);
+    final userSkillId = '${uid}_${skillId}_${kind.value}';
+    final userSkillRef = _db.collection('userSkills').doc(userSkillId);
+
+    return _db.runTransaction((tx) async {
+      final skillSnap = await tx.get(skillRef);
+      if (skillSnap.exists && skillSnap.data()?['status'] == 'blocked') {
+        throw const ConflictFailure(
+            'This skill is currently restricted by the administrator.');
+      }
+
+      final existing = await tx.get(userSkillRef);
+      if (existing.exists) {
+        throw ConflictFailure(
+            'This skill is already in your ${kind.value} list.');
+      }
+
+      // Max 10 per list (web parity).
+      final listSnap = await _db
+          .collection('userSkills')
+          .where('uid', isEqualTo: uid)
+          .where('kind', isEqualTo: kind.value)
+          .get();
+      if (listSnap.docs.length >= AppConstants.maxSkillsPerList) {
+        throw const ConflictFailure(
+            'You can keep at most ${AppConstants.maxSkillsPerList} skills '
+            'per list. Remove one first.');
+      }
+
+      if (!skillSnap.exists) {
+        tx.set(skillRef, {
+          'nameUpper': nameUpper,
+          'nameDisplay': skillName.trim(),
+          'category': category.isEmpty ? 'Other' : category,
+          'status': 'active',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+
+      final userSkill = UserSkill(
+        uid: uid,
+        skillId: skillId,
+        skillNameUpper: nameUpper,
+        kind: kind,
+        level: level,
+        category: category.isEmpty ? 'Other' : category,
+      );
+      tx.set(userSkillRef, userSkill.toFirestore());
+      tx.update(_db.collection('users').doc(uid), {
+        kind == SkillKind.offered ? 'offeredCount' : 'wantedCount':
+            FieldValue.increment(1),
+      });
+      return userSkill;
+    }).then((userSkill) {
+      // New-match alerts: everyone whose wanted list contains this skill
+      // learns that a teacher just joined. Best-effort and fire-and-forget —
+      // a failed alert must never fail the skill save itself.
+      if (kind == SkillKind.offered) {
+        unawaited(_notifyWanters(uid, userSkill));
+      }
+      return userSkill;
+    });
+  }
+
+  Future<void> _notifyWanters(String uid, UserSkill skill) async {
+    try {
+      final wanters = await _db
+          .collection('userSkills')
+          .where('skillId', isEqualTo: skill.skillId)
+          .where('kind', isEqualTo: 'wanted')
+          .limit(50)
+          .get();
+      final batch = _db.batch();
+      for (final d in wanters.docs) {
+        final wanterUid = d.data()['uid'] as String? ?? '';
+        if (wanterUid.isEmpty || wanterUid == uid) continue;
+        batch.set(_db.collection('notifications').doc(), {
+          'uid': wanterUid,
+          'message': 'A new ${skill.skillNameUpper} teacher just joined '
+              'SkillSwap — check your matches!',
+          'notifType': 'new_match',
+          'route': '/matches',
+          'isRead': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      for (final d in wanters.docs) {
+        final wanterUid = d.data()['uid'] as String? ?? '';
+        if (wanterUid.isEmpty || wanterUid == uid) continue;
+        PushRelay.send(
+          toUid: wanterUid,
+          body: 'A new ${skill.skillNameUpper} teacher just joined '
+              'SkillSwap — check your matches!',
+          route: '/matches',
+        );
+      }
+    } catch (_) {
+      // Alerts are optional sugar.
+    }
+  }
+
+  @override
+  Future<void> removeSkill({
+    required String uid,
+    required String skillId,
+    required SkillKind kind,
+  }) async {
+    final userSkillId = '${uid}_${skillId}_${kind.value}';
+    await _db.runTransaction((tx) async {
+      final ref = _db.collection('userSkills').doc(userSkillId);
+      final snap = await tx.get(ref);
+      if (snap.exists) {
+        tx.delete(ref);
+        tx.update(_db.collection('users').doc(uid), {
+          kind == SkillKind.offered ? 'offeredCount' : 'wantedCount':
+              FieldValue.increment(-1),
+        });
+      }
+    });
+  }
+
+  @override
+  Future<List<UserSkill>> wantedSkillsSample({int limit = 500}) async {
+    final snap = await _db
+        .collection('userSkills')
+        .where('kind', isEqualTo: 'wanted')
+        .limit(limit)
+        .get();
+    return snap.docs
+        .map((d) => UserSkill.fromFirestore(d.id, d.data()))
+        .toList();
+  }
+
+  @override
+  Future<List<Skill>> searchCatalog(String query, {int limit = 50}) async {
+    final normalized = Validators.normalizeSkillName(query);
+    if (normalized.isEmpty) {
+      final snap = await _db
+          .collection('skills')
+          .where('status', isEqualTo: 'active')
+          .orderBy('nameUpper')
+          .limit(limit)
+          .get();
+      return snap.docs.map((d) => Skill.fromFirestore(d.id, d.data())).toList();
+    }
+    // Prefix search: uppercase name between query\uf8ff bounds.
+    final snap = await _db
+        .collection('skills')
+        .where('status', isEqualTo: 'active')
+        .orderBy('nameUpper')
+        .startAt([normalized])
+        .endAt(['$normalized\uf8ff'])
+        .limit(limit)
+        .get();
+    return snap.docs.map((d) => Skill.fromFirestore(d.id, d.data())).toList();
+  }
+
+  @override
+  Stream<List<Skill>> watchCatalog({int limit = 60}) {
+    return _db
+        .collection('skills')
+        .where('status', isEqualTo: 'active')
+        .orderBy('nameUpper')
+        .limit(limit)
+        .snapshots()
+        .map((snap) =>
+            snap.docs.map((d) => Skill.fromFirestore(d.id, d.data())).toList());
+  }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_matches">Matches</string>
+    <string name="shortcut_matches_long">Find my matches</string>
+    <string name="shortcut_messages">Messages</string>
+    <string name="shortcut_messages_long">Open my messages</string>
+    <string name="shortcut_explore">Explore</string>
+    <string name="shortcut_explore_long">Explore skills</string>
+</resources>

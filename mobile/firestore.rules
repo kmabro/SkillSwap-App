@@ -1,0 +1,437 @@
+rules_version = '2';
+
+// SkillSwap mobile — Firestore security rules.
+// Authorization source of truth: participants-only access to private data,
+// users cannot self-assign roles or admin-only fields, review eligibility is
+// verified against the exchange document.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isMe(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        (request.auth.token.admin == true ||
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'super_admin']);
+    }
+
+    // ------------------------------------------------------------- users
+    match /users/{uid} {
+      // get-by-id is public so login-by-username can resolve the email
+      // before sign-in (the uid comes from the public username claim; ids
+      // are unguessable). Bulk queries stay signed-in only.
+      allow get: if true;
+      allow list: if isSignedIn();
+      allow create: if isMe(uid)
+        && request.resource.data.role == 'user'
+        && request.resource.data.isBlocked == false;
+      // Own profile: limited fields, never role/isBlocked/aggregate counters.
+      // The ONLY non-owner write allowed is the constrained rating increment
+      // performed by the review flow: count +1 and sum +1..5, nothing else.
+      allow update: if (isSignedIn()
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['ratingSum', 'ratingCount'])
+          && request.resource.data.ratingCount is int
+          && request.resource.data.ratingSum is int
+          && request.resource.data.ratingCount == resource.data.ratingCount + 1
+          && request.resource.data.ratingSum >= resource.data.ratingSum + 1
+          && request.resource.data.ratingSum <= resource.data.ratingSum + 5);
+      allow update: if isMe(uid)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.isBlocked == resource.data.isBlocked
+        && request.resource.data.ratingSum == resource.data.ratingSum
+        && request.resource.data.ratingCount == resource.data.ratingCount
+        && request.resource.data.completedExchanges == resource.data.completedExchanges
+        && request.resource.data.receivedRequestCount == resource.data.receivedRequestCount
+        && request.resource.data.acceptedRequestCount == resource.data.acceptedRequestCount
+        && request.resource.data.offeredCount >= resource.data.offeredCount - 1
+        && request.resource.data.offeredCount <= resource.data.offeredCount + 1
+        && request.resource.data.wantedCount >= resource.data.wantedCount - 1
+        && request.resource.data.wantedCount <= resource.data.wantedCount + 1
+        && request.resource.data.username == resource.data.username;
+
+      // ── Trust-metric counters written by the *counterpart* ────────────────
+      // The exchange flows increment these on the OTHER participant's document
+      // (request sent → receivedRequestCount, request accepted →
+      // acceptedRequestCount, session completed → completedExchanges). Without
+      // these clauses every one of those transactions was rejected with
+      // permission-denied, which broke "send request", "accept" and
+      // "complete session" outright.
+      //
+      // Rules cannot look up the exchange document that justifies the bump
+      // (it is not part of the request), so the guard is deliberately narrow:
+      // exactly one counter field, exactly +1, and nothing else touched. The
+      // counters are cosmetic trust metrics; a determined client can inflate
+      // its own by replaying the write. Move them to a Cloud Function
+      // (`onDocumentUpdated`) if they ever gate anything of value.
+      allow update: if isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['receivedRequestCount'])
+        && request.resource.data.receivedRequestCount
+             == resource.data.receivedRequestCount + 1;
+      allow update: if isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['acceptedRequestCount'])
+        && request.resource.data.acceptedRequestCount
+             == resource.data.acceptedRequestCount + 1;
+      allow update: if isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['completedExchanges'])
+        && request.resource.data.completedExchanges
+             == resource.data.completedExchanges + 1;
+
+      allow delete: if false; // account deletion goes through the app's flow
+      allow update, delete: if isAdmin();
+    }
+
+    match /usernames/{username} {
+      // Public: the username availability check and the username->uid
+      // resolution at login both happen before the user is signed in.
+      // The claim doc only stores {uid} — nothing sensitive.
+      allow read: if true;
+      // Claimed on registration; only deletable by the claimed owner or admin.
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if (isSignedIn() && resource.data.uid == request.auth.uid)
+        || isAdmin();
+      allow update: if false;
+    }
+
+    // ------------------------------------------------------------- skills
+    match /skills/{skillId} {
+      allow read: if true; // catalog is public to signed-in + browsing
+      // Creation is bounded the same way as the client-side validators
+      // (uppercase name 2–80 chars, display name present, category string)
+      // so a hostile client cannot bloat or corrupt the shared catalog.
+      allow create: if isSignedIn()
+        && request.resource.data.status == 'active'
+        && request.resource.data.nameUpper is string
+        && request.resource.data.nameUpper.size() >= 2
+        && request.resource.data.nameUpper.size() <= 80
+        && request.resource.data.nameUpper == request.resource.data.nameUpper.upper()
+        && request.resource.data.nameDisplay is string
+        && request.resource.data.nameDisplay.size() >= 2
+        && request.resource.data.nameDisplay.size() <= 80
+        && request.resource.data.category is string
+        && request.resource.data.category.size() >= 2
+        && request.resource.data.category.size() <= 80;
+      // The catalog is shared by every user, so nobody may rename or
+      // recategorise an existing entry: that used to be possible for any
+      // signed-in account as long as `status` was left alone, which let one
+      // user rewrite a skill for the whole platform. Block/unblock and any
+      // other edit are admin-only; the app itself never updates an existing
+      // skill document (it only creates one when the name is new).
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /userSkills/{docId} {
+      allow read: if true; // skill lists are public (discovery/matching)
+      // Owner-only writes; the uid field must match the authenticated user
+      // and kind/level must be valid enum values (a garbage value here would
+      // break matching and profile rendering for everyone reading the doc).
+      // Admins may update/delete any link (skill moderation: deleting a
+      // skill detaches it from every user).
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.kind in ['offered', 'wanted']
+        && request.resource.data.level in ['Beginner', 'Intermediate', 'Expert']
+        && request.resource.data.skillId is string
+        && request.resource.data.skillNameUpper is string;
+      allow update, delete: if (isSignedIn()
+          && resource.data.uid == request.auth.uid)
+        || isAdmin();
+    }
+
+    // --------------------------------------------------- exchangeRequests
+    match /exchangeRequests/{requestId} {
+      function isParticipant(data) {
+        return isSignedIn() &&
+          (data.senderUid == request.auth.uid ||
+           data.receiverUid == request.auth.uid);
+      }
+
+      /// Server-side lifecycle state machine (mirrors RequestLifecycle):
+      /// pending → accepted/countered/rejected; countered → accepted/rejected;
+      /// accepted → awaiting_confirmation; awaiting_confirmation → completed
+      /// (double-confirm) or back to accepted (completion rejected);
+      /// accepted/awaiting → terminated (auto-expire / force-end).
+      function statusTransitionValid() {
+        return request.resource.data.status == resource.data.status
+          || (resource.data.status == 'pending'
+              && request.resource.data.status in ['accepted', 'countered', 'rejected'])
+          || (resource.data.status == 'countered'
+              && request.resource.data.status in ['accepted', 'rejected'])
+          || (resource.data.status == 'accepted'
+              && request.resource.data.status in ['awaiting_confirmation', 'terminated', 'rejected'])
+          || (resource.data.status == 'awaiting_confirmation'
+              && request.resource.data.status in ['completed', 'accepted', 'terminated', 'rejected']);
+        // `rejected` from accepted/awaiting is the block flow: blocking a user
+        // force-rejects every live exchange between the pair. Without it the
+        // whole block transaction was denied.
+      }
+
+      allow read: if isParticipant(resource.data) || isAdmin();
+      // Creation: sender must be the authenticated user; status forced to
+      // pending; completion/rating flags forced false.
+      allow create: if isSignedIn()
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.ratedBySender == false
+        && request.resource.data.ratedByReceiver == false
+        && request.resource.data.senderConfirmed == false
+        && request.resource.data.receiverConfirmed == false
+        && request.resource.data.isCompletedBySender == false
+        && request.resource.data.isCompletedByReceiver == false
+        && request.resource.data.sessionCompletedAt == null;
+      // Transitions are guarded client-side by the lifecycle engine and here
+      // by: participant-only, identity fields frozen, rated flags may only
+      // flip to true, AND the status machine itself is enforced server-side
+      // (a hostile client cannot skip the completion handshake by writing
+      // `completed` directly). Admins bypass the transition whitelist.
+      allow update: if (isParticipant(resource.data) || isAdmin())
+        && request.resource.data.senderUid == resource.data.senderUid
+        && request.resource.data.receiverUid == resource.data.receiverUid
+        && request.resource.data.offeredSkillId == resource.data.offeredSkillId
+        && request.resource.data.requestedSkillId == resource.data.requestedSkillId
+        && (
+          // rated flags can only go false -> true
+          (!request.resource.data.ratedBySender || resource.data.ratedBySender) &&
+          (!request.resource.data.ratedByReceiver || resource.data.ratedByReceiver)
+        )
+        && (isAdmin() || statusTransitionValid());
+      allow delete: if isAdmin();
+
+      // Shared learning log: participants only; each author owns their notes.
+      match /notes/{noteId} {
+        function parentRequest() {
+          return get(/databases/$(database)/documents/exchangeRequests/$(requestId)).data;
+        }
+        allow read: if isParticipant(parentRequest()) || isAdmin();
+        allow create: if isParticipant(parentRequest())
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000;
+        allow update, delete: if (isParticipant(parentRequest())
+            && resource.data.authorUid == request.auth.uid) || isAdmin();
+      }
+    }
+
+    // ------------------------------------------------------- conversations
+    match /conversations/{conversationId} {
+      allow read: if isSignedIn() &&
+        request.auth.uid in resource.data.participants;
+      // Created by the accept flow / first message; participants only.
+      allow create: if isSignedIn() &&
+        request.auth.uid in request.resource.data.participants &&
+        request.resource.data.participants.size() == 2;
+      allow update: if isSignedIn() &&
+        request.auth.uid in resource.data.participants;
+      allow delete: if isAdmin();
+
+      match /messages/{messageId} {
+        function parentParticipants() {
+          return get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+        }
+        allow read: if isSignedIn() &&
+          request.auth.uid in parentParticipants();
+        // Either participant may post:
+        //  * a normal message authored by themselves, or
+        //  * a system message ON BEHALF OF THE PAIR (session started /
+        //    completed / auto-terminated). Those carry the pair's own uids,
+        //    so requiring `senderUid == request.auth.uid` rejected the accept,
+        //    open-session, complete-session and auto-expire transactions
+        //    entirely. System messages must carry the [SYSTEM] marker the UI
+        //    keys off, which keeps them from impersonating user content.
+        allow create: if isSignedIn()
+          && request.auth.uid in parentParticipants()
+          && request.resource.data.senderUid in parentParticipants()
+          && request.resource.data.receiverUid in parentParticipants()
+          && request.resource.data.messageType in ['user', 'system']
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 2000
+          && (
+            (request.resource.data.messageType == 'user'
+              && request.resource.data.senderUid == request.auth.uid)
+            || (request.resource.data.messageType == 'system'
+              && request.resource.data.text.matches('^\\[SYSTEM\\].*'))
+          );
+        // Participants may (a) mark incoming messages read, (b) rewrite the
+        // shared `reactions` map (emoji -> reacting uids), and (c) unsend
+        // their own message: blank text plus a one-way deletedAt marker.
+        // Identity fields are immutable; text may ONLY be blanked by its
+        // sender and only together with a fresh deletedAt marker; deletedAt
+        // is sender-only and can never be set to null once written.
+        allow update: if isSignedIn()
+          && request.auth.uid in parentParticipants()
+          && request.resource.data.senderUid == resource.data.senderUid
+          && request.resource.data.receiverUid == resource.data.receiverUid
+          && (!('reactions' in request.resource.data)
+              || request.resource.data.reactions is map)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['readAt', 'reactions', 'deletedAt', 'text'])
+          && (
+            request.resource.data.text == resource.data.text
+            || (resource.data.senderUid == request.auth.uid
+                && request.resource.data.text.size() == 0
+                && 'deletedAt' in request.resource.data.diff(resource.data).affectedKeys()
+                && !('deletedAt' in resource.data))
+          )
+          && (
+            !('deletedAt' in request.resource.data.diff(resource.data).affectedKeys())
+            || (resource.data.senderUid == request.auth.uid
+                && request.resource.data.deletedAt != null)
+          );
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ------------------------------------------------------------ reviews
+    match /reviews/{reviewId} {
+      allow read: if isSignedIn();
+      // Eligibility: doc id is {requestId}_{fromUid}; the request must be
+      // completed and involve the author; one review per rater per exchange
+      // is enforced by the deterministic document id. Feedback is bounded so
+      // a hostile client cannot bloat documents toward the 1 MB limit.
+      allow create: if isSignedIn()
+        && reviewId.matches(request.resource.data.exchangeRequestId + '_' + request.auth.uid)
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.feedback is string
+        && request.resource.data.feedback.size() <= 1000
+        && get(/databases/$(database)/documents/exchangeRequests/$(request.resource.data.exchangeRequestId)).data.status == 'completed'
+        && (
+          get(/databases/$(database)/documents/exchangeRequests/$(request.resource.data.exchangeRequestId)).data.senderUid == request.auth.uid ||
+          get(/databases/$(database)/documents/exchangeRequests/$(request.resource.data.exchangeRequestId)).data.receiverUid == request.auth.uid
+        );
+      allow update, delete: if isAdmin();
+    }
+
+    // ------------------------------------------------------ notifications
+    match /notifications/{notificationId} {
+      // Owners read their own feed; admins may list everything (data export).
+      // A non-admin's unconstrained list is still rejected: their read is
+      // constrained to `uid == request.auth.uid` by the first clause.
+      allow read: if (isSignedIn() && resource.data.uid == request.auth.uid)
+        || isAdmin();
+      // Clients may create only simple typed notifications for others
+      // (request/completion/rating events created inside lifecycle
+      // transactions). No 'system' spoofing, no self-targeting spam.
+      allow create: if isSignedIn()
+        && request.resource.data.uid is string
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 255
+        && (!('route' in request.resource.data) ||
+            (request.resource.data.route is string &&
+             request.resource.data.route.size() <= 128))
+        && (
+          request.resource.data.notifType in
+            ['request', 'completion_confirmation', 'rating', 'new_match']
+          || (isAdmin() && request.resource.data.notifType == 'system')
+        );
+      allow update: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------ reports
+    match /reports/{reportId} {
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.reporterUid == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.reporterUid != request.resource.data.targetUid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.reason in ['Spam', 'Abuse', 'Fake', 'Other']
+        && request.resource.data.description.size() <= 1000;
+      // Moderation actions are admin-only (custom claim).
+      allow update, delete: if isAdmin();
+    }
+
+    // ------------------------------------------------------------- blocks
+    match /blocks/{blockId} {
+      // Block-aware queries only ever run for a signed-in account, so the
+      // block graph does not need to be readable by anonymous callers.
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.blockerUid == request.auth.uid
+        && request.resource.data.blockedUid != request.auth.uid;
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && resource.data.blockerUid == request.auth.uid;
+    }
+
+    // ------------------------------------------------------- endorsements
+    match /endorsements/{endorsementId} {
+      // "I vouch for this person's skill" — only between people who have a
+      // COMPLETED exchange together, one per skill per endorser (enforced by
+      // the deterministic doc id {toUid}_{skillId}_{fromUid}).
+      function completedExchangeBetween() {
+        let req = get(/databases/$(database)/documents/exchangeRequests/$(request.resource.data.exchangeRequestId)).data;
+        return req.status == 'completed'
+          && (req.senderUid == request.auth.uid || req.receiverUid == request.auth.uid)
+          && (req.senderUid == request.resource.data.toUid || req.receiverUid == request.resource.data.toUid);
+      }
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid != request.auth.uid
+        && request.resource.data.skillId is string
+        && request.resource.data.skillNameUpper is string
+        && request.resource.data.exchangeRequestId is string
+        && endorsementId == request.resource.data.toUid + '_' + request.resource.data.skillId + '_' + request.auth.uid
+        && completedExchangeBetween();
+      allow update: if false;
+      allow delete: if (isSignedIn() && resource.data.fromUid == request.auth.uid) || isAdmin();
+    }
+
+    // ------------------------------------------------------ savedProfiles
+    match /savedProfiles/{docId} {
+      // Bookmark: {ownerUid}_{targetUid}. Only the owner sees their list.
+      allow read: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.targetUid is string
+        && request.resource.data.targetUid != request.auth.uid;
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // --------------------------------------------------- platformSettings
+    match /platformSettings/{key} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // -------------------------------------------------- adminActivityLogs
+    // Append-only moderation trail. Admins may read it and append their own
+    // entries; nobody — not even a super admin — can edit or delete a row, so
+    // the record stays trustworthy after an account is compromised.
+    match /adminActivityLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.action is string
+        && request.resource.data.action.size() > 0
+        && request.resource.data.action.size() <= 80
+        && request.resource.data.summary is string
+        && request.resource.data.summary.size() <= 300
+        && request.resource.data.targetType is string
+        && request.resource.data.targetId is string;
+      allow update, delete: if false;
+    }
+  }
+}

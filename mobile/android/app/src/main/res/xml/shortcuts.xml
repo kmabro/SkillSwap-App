@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press launcher shortcuts (deep links handled by the app's router). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="matches"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_matches"
+        android:shortcutShortLabel="@string/shortcut_matches"
+        android:shortcutLongLabel="@string/shortcut_matches_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.skillswap.skillswap_mobile"
+            android:targetClass="com.skillswap.skillswap_mobile.MainActivity"
+            android:data="skillswap://matches" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="messages"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_messages"
+        android:shortcutShortLabel="@string/shortcut_messages"
+        android:shortcutLongLabel="@string/shortcut_messages_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.skillswap.skillswap_mobile"
+            android:targetClass="com.skillswap.skillswap_mobile.MainActivity"
+            android:data="skillswap://messages" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="explore"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_explore"
+        android:shortcutShortLabel="@string/shortcut_explore"
+        android:shortcutLongLabel="@string/shortcut_explore_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.skillswap.skillswap_mobile"
+            android:targetClass="com.skillswap.skillswap_mobile.MainActivity"
+            android:data="skillswap://explore" />
+    </shortcut>
+</shortcuts>
