@@ -169,7 +169,7 @@ class _SkillPeopleSheetDialogState extends State<_SkillPeopleSheetDialog> {
                   children: [
                     Expanded(
                       child: _FilterPill(
-                        label: 'Teachers (${widget.teachers.length})',
+                        label: 'Can Teach (${widget.teachers.length})',
                         icon: Icons.school_rounded,
                         isSelected: isTeachers,
                         onTap: () => setState(() => _activeTab = 'offered'),
@@ -178,7 +178,7 @@ class _SkillPeopleSheetDialogState extends State<_SkillPeopleSheetDialog> {
                     const SizedBox(width: 4),
                     Expanded(
                       child: _FilterPill(
-                        label: 'Learners (${widget.learners.length})',
+                        label: 'Want to Learn (${widget.learners.length})',
                         icon: Icons.lightbulb_rounded,
                         isSelected: !isTeachers,
                         onTap: () => setState(() => _activeTab = 'wanted'),

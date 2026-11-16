@@ -32,10 +32,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   List<UserProfile> _peopleResults = [];
   var _searching = false;
 
-  /// 'all' | 'offered' (teachers) | 'wanted' (learners)
-  String _activeKind = 'all';
-
-  /// Selected category filter (null = All categories)
   String? _selectedCategory;
 
   @override
@@ -155,50 +151,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               ),
             ),
 
-            // Mode Selector: All Skills | Teachers (Offered) | Learners (Wanted)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? AppTheme.darkSurface
-                      : Colors.black.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _ModePill(
-                        label: 'All Skills',
-                        icon: Icons.apps_rounded,
-                        isSelected: _activeKind == 'all',
-                        onTap: () => setState(() => _activeKind = 'all'),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: _ModePill(
-                        label: 'Teachers',
-                        icon: Icons.school_rounded,
-                        isSelected: _activeKind == 'offered',
-                        onTap: () => setState(() => _activeKind = 'offered'),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: _ModePill(
-                        label: 'Learners',
-                        icon: Icons.lightbulb_rounded,
-                        isSelected: _activeKind == 'wanted',
-                        onTap: () => setState(() => _activeKind = 'wanted'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
             // Main Body: Search Results OR Catalog Explorer
             Expanded(
               child: isQuerying
@@ -234,8 +186,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       );
     }
 
-    final initialKind = _activeKind == 'wanted' ? 'wanted' : 'offered';
-
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
@@ -258,8 +208,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               padding:
                   const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               radius: 16,
-              onTap: () => showSkillPeopleSheet(context, ref, skill,
-                  initialKind: initialKind),
+              onTap: () => showSkillPeopleSheet(context, ref, skill),
               child: Row(
                 children: [
                   ThreeDIconPlate(
@@ -311,9 +260,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                             color: AppTheme.primaryColor,
                           ),
                         ),
-                        SizedBox(width: 3),
-                        Icon(Icons.arrow_forward_rounded,
-                            size: 13, color: AppTheme.primaryColor),
+                        SizedBox(width: 2),
+                        Icon(Icons.chevron_right_rounded,
+                            size: 14, color: AppTheme.primaryColor),
                       ],
                     ),
                   ),
@@ -395,8 +344,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         ? catalog
         : catalog.where((s) => s.category == _selectedCategory).toList();
 
-    final initialKind = _activeKind == 'wanted' ? 'wanted' : 'offered';
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -425,9 +372,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           ),
         ),
 
-        // Skill Demand Radar (Most wanted skills)
-        const _DemandRadarCard(),
-
         // Skills List
         Expanded(
           child: filtered.isEmpty
@@ -450,7 +394,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                         context,
                         ref,
                         skill,
-                        initialKind: initialKind,
                       ),
                       child: Row(
                         children: [
@@ -469,9 +412,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                                 Text(
                                   skill.nameDisplay ?? skill.nameUpper,
                                   style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 14,
-                                  ),
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
@@ -499,31 +441,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                                     .withValues(alpha: 0.16),
                               ),
                             ),
-                            child: Row(
+                            child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  _activeKind == 'wanted'
-                                      ? Icons.lightbulb_rounded
-                                      : Icons.school_rounded,
-                                  size: 13,
-                                  color: AppTheme.primaryColor,
-                                ),
-                                const SizedBox(width: 4),
                                 Text(
-                                  _activeKind == 'wanted'
-                                      ? 'Find Learners'
-                                      : _activeKind == 'offered'
-                                          ? 'Find Teachers'
-                                          : 'Explore',
-                                  style: const TextStyle(
+                                  'Explore',
+                                  style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     color: AppTheme.primaryColor,
                                   ),
                                 ),
-                                const SizedBox(width: 2),
-                                const Icon(Icons.chevron_right_rounded,
+                                SizedBox(width: 2),
+                                Icon(Icons.chevron_right_rounded,
                                     size: 14, color: AppTheme.primaryColor),
                               ],
                             ),
@@ -535,64 +465,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 ),
         ),
       ],
-    );
-  }
-}
-
-class _ModePill extends StatelessWidget {
-  const _ModePill({
-    required this.label,
-    required this.icon,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.primaryColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  )
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 14,
-              color: isSelected ? Colors.white : AppTheme.primaryColor,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: isSelected ? Colors.white : null,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -738,136 +610,3 @@ final demandRadarProvider =
   });
   return items.take(10).toList();
 });
-
-class _DemandRadarCard extends ConsumerWidget {
-  const _DemandRadarCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final radar = ref.watch(demandRadarProvider);
-    return radar.when(
-      loading: () => const SizedBox.shrink(),
-      error: (_, __) => const SizedBox.shrink(),
-      data: (items) {
-        if (items.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-          child: BentoCard(
-            padding: const EdgeInsets.all(12),
-            radius: 18,
-            accentGlow: AppTheme.secondaryColor,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const ThreeDIconPlate(
-                      icon: Icons.radar_rounded,
-                      size: 24,
-                      primaryColor: AppTheme.primaryColor,
-                      secondaryColor: AppTheme.secondaryColor,
-                      elevation: 2,
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Trending Skill Demand',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w800, fontSize: 13),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryColor.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: const Text('Most wanted',
-                          style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.primaryColor)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final (name, count, featured) in items)
-                        Container(
-                          margin: const EdgeInsets.only(right: 6),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 5),
-                          decoration: BoxDecoration(
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? AppTheme.darkSurface
-                                    : Colors.white,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: featured
-                                  ? AppTheme.warningColor.withValues(alpha: 0.5)
-                                  : Theme.of(context)
-                                      .colorScheme
-                                      .outlineVariant,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                featured
-                                    ? Icons.star_rounded
-                                    : Icons.local_fire_department_rounded,
-                                size: 14,
-                                color: featured
-                                    ? AppTheme.warningColor
-                                    : count >= 5
-                                        ? AppTheme.dangerColor
-                                        : Theme.of(context)
-                                            .colorScheme
-                                            .secondary,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                name,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 4, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.primaryColor
-                                      .withValues(alpha: 0.10),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  '$count',
-                                  style: const TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppTheme.primaryColor,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
