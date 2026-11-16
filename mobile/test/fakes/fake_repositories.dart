@@ -249,6 +249,15 @@ class FakeChatRepository implements ChatRepository {
   }
 
   @override
+  Future<void> markConversationUnread(String conversationId, String myUid) async {}
+
+  @override
+  Future<void> archiveConversation(String conversationId, String uid, {required bool archive}) async {}
+
+  @override
+  Future<void> deleteConversation(String conversationId, String uid) async {}
+
+  @override
   Future<void> setTyping(String conversationId, String uid) async {
     typingLog.add({'conversationId': conversationId, 'uid': uid});
     final conv = _conversation;

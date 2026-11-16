@@ -6,14 +6,17 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptics.dart';
 import '../../../core/widgets/states.dart';
+import '../../../core/widgets/user_widgets.dart';
 import '../../../domain/logic/trust_metrics.dart';
 import '../../../domain/models/chat_message.dart';
+import '../../../domain/models/exchange_request.dart';
 import '../../../services/ai/ai_service.dart';
 import '../../../services/offline/offline_queue.dart';
 import '../../../services/repository_providers.dart';
@@ -181,6 +184,16 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
         myUid.isNotEmpty && (conversation?.isOtherTyping(myUid) ?? false);
     _maintainTypingDecayTimer(otherTyping);
 
+    final activeReqs = ref.watch(activeRequestsProvider).value ?? const [];
+    ExchangeRequest? activeExchange;
+    for (final req in activeReqs) {
+      if ((req.senderUid == myUid && req.receiverUid == widget.otherUid) ||
+          (req.senderUid == widget.otherUid && req.receiverUid == myUid)) {
+        activeExchange = req;
+        break;
+      }
+    }
+
     // Mark read on open — once per conversation, not on every rebuild
     // (typing indicators and skeletons would otherwise re-fire it).
     if (myUid.isNotEmpty && _markedReadFor != conversationId) {
@@ -209,31 +222,78 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
         title: other.when(
           loading: () => const Text('Chat'),
           error: (_, __) => const Text('Chat'),
-          data: (user) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(user?.name ?? 'User',
-                  style: const TextStyle(fontSize: 16)),
-              if (otherTyping)
-                // Peer heartbeat is fresh — replace the presence label.
-                Text('typing…',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).colorScheme.primary,
-                    ))
-              else
-                Text(
-                  Presence.label(user?.lastSeenAt, DateTime.now()),
-                  style: const TextStyle(fontSize: 11),
+          data: (user) => InkWell(
+            onTap: () => context.push('/profile/${widget.otherUid}'),
+            borderRadius: BorderRadius.circular(10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                UserAvatar(profile: user, radius: 18),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        user?.username.isNotEmpty == true
+                            ? '@${user!.username}'
+                            : (user?.name ?? 'User'),
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      ),
+                      if (otherTyping)
+                        Text('typing…',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary,
+                            ))
+                      else
+                        Text(
+                          Presence.label(user?.lastSeenAt, DateTime.now()),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                    ],
+                  ),
                 ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
       body: Column(
         children: [
+          if (activeExchange != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              color: AppTheme.primaryColor.withValues(alpha: 0.08),
+              child: Row(
+                children: [
+                  const Icon(Icons.swap_horiz_rounded,
+                      size: 18, color: AppTheme.primaryColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Swap: ${activeExchange.effectiveOfferedSkillName} ⇄ ${activeExchange.effectiveRequestedSkillName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: () =>
+                        context.push('/requests/${activeExchange!.id}'),
+                    child: const Text('View', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
+            ),
           if (_searching)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -289,8 +349,19 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                   itemCount: list.length,
                   itemBuilder: (context, i) {
                     final message = list[i];
-                    return _MessageBubble(
-                        message: message, myUid: myUid);
+                    final showDivider = i == 0 ||
+                        !_isSameDay(message.createdAt, list[i - 1].createdAt);
+                    if (!showDivider) {
+                      return _MessageBubble(message: message, myUid: myUid);
+                    }
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _DateDivider(date: message.createdAt ?? DateTime.now()),
+                        _MessageBubble(message: message, myUid: myUid),
+                      ],
+                    );
                   },
                 );
               },
@@ -751,7 +822,7 @@ class _MessageBubble extends ConsumerWidget {
       unawaited(showDialog<void>(
         context: context,
         builder: (ctx) => Dialog(
-          backgroundColor: Colors.black.withValues(alpha: 0.92),
+          backgroundColor: Colors.black.withValues(alpha: 0.94),
           insetPadding: const EdgeInsets.all(12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: Stack(
@@ -767,13 +838,32 @@ class _MessageBubble extends ConsumerWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(8),
-                child: CircleAvatar(
-                  backgroundColor: Colors.black54,
-                  child: IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.white),
-                    onPressed: () => Navigator.of(ctx).pop(),
-                  ),
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: Colors.black54,
+                      child: IconButton(
+                        icon: const Icon(Icons.download_rounded, color: Colors.white),
+                        tooltip: 'Download file',
+                        onPressed: () {
+                          final uri = Uri.tryParse(url);
+                          if (uri != null) {
+                            launchUrl(uri, mode: LaunchMode.externalApplication);
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    CircleAvatar(
+                      backgroundColor: Colors.black54,
+                      child: IconButton(
+                        icon: const Icon(Icons.close_rounded, color: Colors.white),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -790,6 +880,64 @@ class _MessageBubble extends ConsumerWidget {
         const SnackBar(content: Text('Could not open attachment.')),
       );
     }
+  }
+}
+
+bool _isSameDay(DateTime? a, DateTime? b) {
+  if (a == null || b == null) return false;
+  final localA = a.toLocal();
+  final localB = b.toLocal();
+  return localA.year == localB.year &&
+      localA.month == localB.month &&
+      localA.day == localB.day;
+}
+
+class _DateDivider extends StatelessWidget {
+  const _DateDivider({required this.date});
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = _formatDividerDate(date);
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        decoration: BoxDecoration(
+          color: Theme.of(context)
+              .colorScheme
+              .surfaceContainerHighest
+              .withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _formatDividerDate(DateTime dt) {
+    final local = dt.toLocal();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final itemDate = DateTime(local.year, local.month, local.day);
+    final diffDays = today.difference(itemDate).inDays;
+    if (diffDays == 0) return 'Today';
+    if (diffDays == 1) return 'Yesterday';
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    if (local.year == now.year) {
+      return '${months[local.month - 1]} ${local.day}';
+    }
+    return '${months[local.month - 1]} ${local.day}, ${local.year}';
   }
 }
 

@@ -32,6 +32,9 @@ abstract class ChatRepository {
   });
 
   Future<void> markConversationRead(String conversationId, String myUid);
+  Future<void> markConversationUnread(String conversationId, String myUid);
+  Future<void> archiveConversation(String conversationId, String uid, {required bool archive});
+  Future<void> deleteConversation(String conversationId, String uid);
 
   /// Refreshes [uid]'s typing heartbeat on the conversation doc. The doc
   /// stores one timestamp per slot — `typingA` for participants[0] and
@@ -110,10 +113,6 @@ class FirebaseChatRepository implements ChatRepository {
       final convRef = _db.collection('conversations').doc(conversationId);
       final data = {
         'participants': participants,
-        'lastMessagePreview': '',
-        'lastMessageSenderUid': '',
-        'unreadByA': 0,
-        'unreadByB': 0,
         'createdAt': FieldValue.serverTimestamp(),
       };
       await convRef.set(data, SetOptions(merge: true));
@@ -360,6 +359,48 @@ class FirebaseChatRepository implements ChatRepository {
     } catch (_) {
       // Guard against Firestore empty batch write or permission errors on background sync
     }
+  }
+
+  @override
+  Future<void> markConversationUnread(String conversationId, String myUid) async {
+    if (conversationId.isEmpty || myUid.isEmpty) return;
+    try {
+      final convRef = _db.collection('conversations').doc(conversationId);
+      final snap = await convRef.get();
+      if (!snap.exists) return;
+      final data = snap.data();
+      final participants = (data?['participants'] as List? ?? [])
+          .map((e) => e.toString())
+          .toList();
+      if (participants.isEmpty) return;
+      final updateKey = participants[0] == myUid ? 'unreadByA' : 'unreadByB';
+      await convRef.update({updateKey: 1});
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> archiveConversation(
+      String conversationId, String uid, {required bool archive}) async {
+    if (conversationId.isEmpty || uid.isEmpty) return;
+    try {
+      final convRef = _db.collection('conversations').doc(conversationId);
+      await convRef.update({
+        'archivedBy': archive
+            ? FieldValue.arrayUnion([uid])
+            : FieldValue.arrayRemove([uid]),
+      });
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> deleteConversation(String conversationId, String uid) async {
+    if (conversationId.isEmpty || uid.isEmpty) return;
+    try {
+      final convRef = _db.collection('conversations').doc(conversationId);
+      await convRef.update({
+        'deletedBy': FieldValue.arrayUnion([uid]),
+      });
+    } catch (_) {}
   }
 
   /// Doc slot for [uid]'s typing heartbeat — `typingA` for participants[0],

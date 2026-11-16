@@ -48,7 +48,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.text('Messages'), findsOneWidget);
+    expect(find.text('Conversations'), findsOneWidget);
     expect(find.text('No messages yet'), findsOneWidget);
   });
 
@@ -66,6 +66,7 @@ void main() {
               const AppAuthUser(uid: 'me', email: 'me@example.com', emailVerified: true))),
           messagesProvider.overrideWith((ref, _) => Stream.value(const [])),
           threadConversationProvider.overrideWith((ref, _) => Stream.value(null)),
+          activeRequestsProvider.overrideWith((ref) => Stream.value(const [])),
           settingsProvider.overrideWith((ref) => Stream.value(PlatformSettings.defaults)),
         ],
         child: const MaterialApp(

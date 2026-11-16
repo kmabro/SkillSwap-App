@@ -132,6 +132,8 @@ class Conversation {
     this.unreadByB = 0,
     this.typingA,
     this.typingB,
+    this.archivedBy = const [],
+    this.deletedBy = const [],
   });
 
   final String id;
@@ -141,6 +143,11 @@ class Conversation {
   final DateTime? lastMessageAt;
   final int unreadByA; // unread count for participantUids[0]
   final int unreadByB; // unread count for participantUids[1]
+  final List<String> archivedBy;
+  final List<String> deletedBy;
+
+  bool isArchivedFor(String uid) => archivedBy.contains(uid);
+  bool isDeletedFor(String uid) => deletedBy.contains(uid);
 
   /// Typing heartbeats (doc fields `typingA` / `typingB`). The participants
   /// array is sorted at creation, so the slot for a uid is deterministic and
@@ -197,6 +204,8 @@ class Conversation {
       unreadByB: JsonParser.intOf(map, 'unreadByB'),
       typingA: JsonParser.dateOrNull(map, 'typingA'),
       typingB: JsonParser.dateOrNull(map, 'typingB'),
+      archivedBy: JsonParser.strList(map, 'archivedBy'),
+      deletedBy: JsonParser.strList(map, 'deletedBy'),
     );
   }
 
@@ -209,5 +218,7 @@ class Conversation {
         'unreadByB': unreadByB,
         'typingA': typingA?.toIso8601String(),
         'typingB': typingB?.toIso8601String(),
+        'archivedBy': archivedBy,
+        'deletedBy': deletedBy,
       };
 }

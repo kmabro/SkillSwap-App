@@ -12,24 +12,143 @@ import '../../../domain/models/chat_message.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../../services/repository_providers.dart';
 
-class InboxScreen extends ConsumerWidget {
+enum _ChatFolder { inbox, archived }
+
+class InboxScreen extends ConsumerStatefulWidget {
   const InboxScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<InboxScreen> createState() => _InboxScreenState();
+}
+
+class _InboxScreenState extends ConsumerState<InboxScreen> {
+  _ChatFolder _folder = _ChatFolder.inbox;
+  bool _isSearching = false;
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final myUid = ref.watch(currentUidProvider) ?? '';
-    final conversations = ref.watch(conversationsProvider);
+    final conversationsAsync = ref.watch(conversationsProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Messages'),
+        title: _isSearching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+                decoration: const InputDecoration(
+                  hintText: 'Search conversations…',
+                  border: InputBorder.none,
+                ),
+              )
+            : Text(_folder == _ChatFolder.inbox ? 'Conversations' : 'Archived'),
+        actions: [
+          IconButton(
+            tooltip: _isSearching ? 'Close search' : 'Search',
+            icon: Icon(_isSearching ? Icons.close_rounded : Icons.search_rounded),
+            onPressed: () {
+              setState(() {
+                _isSearching = !_isSearching;
+                if (!_isSearching) {
+                  _searchController.clear();
+                  _searchQuery = '';
+                }
+              });
+            },
+          ),
+          PopupMenuButton<_ChatFolder>(
+            tooltip: 'Filter',
+            icon: const Icon(Icons.tune_rounded),
+            initialValue: _folder,
+            onSelected: (folder) => setState(() => _folder = folder),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: _ChatFolder.inbox,
+                child: Row(
+                  children: [
+                    const Icon(Icons.inbox_rounded, size: 20),
+                    const SizedBox(width: 12),
+                    const Text('Inbox'),
+                    const Spacer(),
+                    if (_folder == _ChatFolder.inbox)
+                      const Icon(Icons.check, size: 18, color: AppTheme.primaryColor),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: _ChatFolder.archived,
+                child: Row(
+                  children: [
+                    const Icon(Icons.archive_outlined, size: 20),
+                    const SizedBox(width: 12),
+                    const Text('Archived'),
+                    const Spacer(),
+                    if (_folder == _ChatFolder.archived)
+                      const Icon(Icons.check, size: 18, color: AppTheme.primaryColor),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
       body: MeshAtmosphere(
-        child: conversations.when(
+        child: conversationsAsync.when(
           loading: () => const SkeletonList(),
           error: (e, _) => ErrorView(error: e),
           data: (allConversations) {
-            if (allConversations.isEmpty) {
+            // Filter out deleted conversations for this user
+            final activeConversations = allConversations.where((c) {
+              if (c.isDeletedFor(myUid)) return false;
+              if (_folder == _ChatFolder.inbox) {
+                return !c.isArchivedFor(myUid);
+              } else {
+                return c.isArchivedFor(myUid);
+              }
+            }).toList();
+
+            // Filter by search query if any
+            final filtered = _searchQuery.isEmpty
+                ? activeConversations
+                : activeConversations.where((c) {
+                    final otherUid = c.otherUid(myUid);
+                    final otherProfile = ref.watch(userProfileProvider(otherUid)).value;
+                    final username = otherProfile?.username.toLowerCase() ?? '';
+                    final name = otherProfile?.name.toLowerCase() ?? '';
+                    final preview = c.lastMessagePreview.toLowerCase();
+                    return username.contains(_searchQuery) ||
+                        name.contains(_searchQuery) ||
+                        preview.contains(_searchQuery);
+                  }).toList();
+
+            if (filtered.isEmpty) {
+              if (_searchQuery.isNotEmpty) {
+                return const Center(
+                  child: EmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: 'No matches found',
+                    message: 'Try searching with a different username or word.',
+                  ),
+                );
+              }
+              if (_folder == _ChatFolder.archived) {
+                return const Center(
+                  child: EmptyState(
+                    icon: Icons.archive_outlined,
+                    title: 'No archived chats',
+                    message: 'Chats you archive will appear here.',
+                  ),
+                );
+              }
               return Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -51,13 +170,14 @@ class InboxScreen extends ConsumerWidget {
             return RefreshIndicator(
               onRefresh: () async => ref.refresh(conversationsProvider),
               child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                itemCount: allConversations.length,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                itemCount: filtered.length,
                 itemBuilder: (context, i) => FadeIn(
                   delay: Duration(milliseconds: 25 * (i % 8)),
                   child: _ConversationTile(
-                    conversation: allConversations[i],
+                    conversation: filtered[i],
                     myUid: myUid,
+                    isArchivedFolder: _folder == _ChatFolder.archived,
                   ),
                 ),
               ),
@@ -69,22 +189,31 @@ class InboxScreen extends ConsumerWidget {
   }
 }
 
-/// A conversation row: avatar, name + preview (bolder when unread) and the
-/// time with a unread-count badge on the right.
+/// A conversation row matching Fiverr-style messaging:
+/// - Tap avatar opens profile directly
+/// - Shows @username for unique identity
+/// - Accurate "Me: " or partner preview
+/// - Three-dots menu (Mark unread, Archive/Unarchive, Delete)
+/// - Unread badge with 1..9, 9+ formatting
 class _ConversationTile extends ConsumerWidget {
-  const _ConversationTile({required this.conversation, required this.myUid});
+  const _ConversationTile({
+    required this.conversation,
+    required this.myUid,
+    required this.isArchivedFolder,
+  });
 
   final Conversation conversation;
   final String myUid;
+  final bool isArchivedFolder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final otherUid = conversation.otherUid(myUid);
-    final profile = ref.watch(userProfileProvider(otherUid));
+    final profileAsync = ref.watch(userProfileProvider(otherUid));
     final unread = conversation.unreadFor(myUid);
     final theme = Theme.of(context);
 
-    return profile.when(
+    return profileAsync.when(
       loading: () => const _ConversationSkeleton(),
       error: (e, _) => ListTile(
         title: const Text('User'),
@@ -93,92 +222,249 @@ class _ConversationTile extends ConsumerWidget {
       ),
       data: (user) {
         final lastAt = conversation.lastMessageAt;
+        final username = user?.username.isNotEmpty == true
+            ? '@${user!.username}'
+            : (user?.name.isNotEmpty == true ? user!.name : 'User');
+
+        final isOnline = user?.lastSeenAt != null &&
+            DateTime.now().difference(user!.lastSeenAt!).inMinutes < 5;
+
+        // Preview text
+        final String previewText;
+        if (conversation.lastMessagePreview.isNotEmpty) {
+          if (conversation.lastMessageSenderUid == myUid) {
+            previewText = 'Me: ${conversation.lastMessagePreview}';
+          } else {
+            previewText = conversation.lastMessagePreview;
+          }
+        } else {
+          previewText = 'Tap to start chatting';
+        }
+
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Container(
             decoration: BoxDecoration(
               color: theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: theme.colorScheme.outlineVariant),
+              border: Border.all(
+                color: unread > 0
+                    ? AppTheme.primaryColor.withValues(alpha: 0.35)
+                    : theme.colorScheme.outlineVariant,
+              ),
+              boxShadow: unread > 0
+                  ? [
+                      BoxShadow(
+                        color: AppTheme.primaryColor.withValues(alpha: 0.08),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(18),
               onTap: () => context.push('/chat/$otherUid'),
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
                 child: Row(
                   children: [
-                    UserAvatar(profile: user, radius: 24),
+                    // Avatar with online status; tapping avatar opens profile
+                    GestureDetector(
+                      onTap: () => context.push('/profile/$otherUid'),
+                      child: Stack(
+                        children: [
+                          UserAvatar(profile: user, radius: 24),
+                          if (isOnline)
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: Container(
+                                width: 12,
+                                height: 12,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF10B981),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: theme.colorScheme.surface,
+                                    width: 2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(width: 12),
+                    // Username & preview
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            user?.name ?? 'User',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight:
-                                  unread > 0 ? FontWeight.w800 : FontWeight.w700,
-                              fontSize: 15,
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  username,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w700,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ),
+                              if (lastAt != null) ...[
+                                const SizedBox(width: 6),
+                                Text(
+                                  _relativeTime(lastAt),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontSize: 11,
+                                    color: unread > 0
+                                        ? AppTheme.primaryColor
+                                        : theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                                    fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                           const SizedBox(height: 3),
-                          Text(
-                            conversation.lastMessagePreview.isEmpty
-                                ? 'Tap to start chatting'
-                                : conversation.lastMessagePreview,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontWeight:
-                                  unread > 0 ? FontWeight.w600 : FontWeight.w500,
-                              color: unread > 0
-                                  ? theme.colorScheme.onSurface
-                                  : theme.colorScheme.onSurface
-                                      .withValues(alpha: 0.6),
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  previewText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w400,
+                                    color: unread > 0
+                                        ? theme.colorScheme.onSurface
+                                        : theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                  ),
+                                ),
+                              ),
+                              if (unread > 0) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  alignment: Alignment.center,
+                                  decoration: const BoxDecoration(
+                                    gradient: AppGradients.brand,
+                                    borderRadius: BorderRadius.all(Radius.circular(999)),
+                                  ),
+                                  child: Text(
+                                    unread > 9 ? '9+' : '$unread',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        if (lastAt != null)
-                          Text(
-                            _shortTime(lastAt),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 11,
-                              fontWeight:
-                                  unread > 0 ? FontWeight.w700 : FontWeight.w500,
+                    // Three-dots menu (Fiverr style)
+                    PopupMenuButton<String>(
+                      tooltip: 'Options',
+                      icon: const Icon(Icons.more_vert_rounded, size: 20),
+                      padding: EdgeInsets.zero,
+                      onSelected: (action) async {
+                        final chatRepo = ref.read(chatRepositoryProvider);
+                        if (action == 'read') {
+                          await chatRepo.markConversationRead(conversation.id, myUid);
+                        } else if (action == 'unread') {
+                          await chatRepo.markConversationUnread(conversation.id, myUid);
+                        } else if (action == 'archive') {
+                          await chatRepo.archiveConversation(conversation.id, myUid, archive: true);
+                        } else if (action == 'unarchive') {
+                          await chatRepo.archiveConversation(conversation.id, myUid, archive: false);
+                        } else if (action == 'delete') {
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('Delete conversation?'),
+                              content: const Text(
+                                  'This conversation will be removed from your inbox. Are you sure?'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Cancel'),
+                                ),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: Theme.of(ctx).colorScheme.error,
+                                  ),
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('Delete'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirmed == true) {
+                            await chatRepo.deleteConversation(conversation.id, myUid);
+                          }
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        if (unread > 0)
+                          const PopupMenuItem(
+                            value: 'read',
+                            child: Row(
+                              children: [
+                                Icon(Icons.mark_chat_read_outlined, size: 18),
+                                SizedBox(width: 10),
+                                Text('Mark as read'),
+                              ],
+                            ),
+                          )
+                        else
+                          const PopupMenuItem(
+                            value: 'unread',
+                            child: Row(
+                              children: [
+                                Icon(Icons.mark_chat_unread_outlined, size: 18),
+                                SizedBox(width: 10),
+                                Text('Mark as unread'),
+                              ],
                             ),
                           ),
-                        const SizedBox(height: 6),
-                        SizedBox(
-                          height: 20,
-                          child: unread > 0
-                              ? Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 7),
-                                  alignment: Alignment.center,
-                                  decoration: const BoxDecoration(
-                                    gradient: AppGradients.brand,
-                                    borderRadius:
-                                        BorderRadius.all(Radius.circular(999)),
-                                  ),
-                                  child: Text(
-                                    '$unread',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                )
-                              : null,
+                        if (isArchivedFolder)
+                          const PopupMenuItem(
+                            value: 'unarchive',
+                            child: Row(
+                              children: [
+                                Icon(Icons.unarchive_outlined, size: 18),
+                                SizedBox(width: 10),
+                                Text('Move to Inbox'),
+                              ],
+                            ),
+                          )
+                        else
+                          const PopupMenuItem(
+                            value: 'archive',
+                            child: Row(
+                              children: [
+                                Icon(Icons.archive_outlined, size: 18),
+                                SizedBox(width: 10),
+                                Text('Move to Archive'),
+                              ],
+                            ),
+                          ),
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
+                              SizedBox(width: 10),
+                              Text('Delete', style: TextStyle(color: Colors.redAccent)),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -192,15 +478,28 @@ class _ConversationTile extends ConsumerWidget {
     );
   }
 
-  String _shortTime(DateTime t) {
+  String _relativeTime(DateTime t) {
     final local = t.toLocal();
     final now = DateTime.now();
-    if (local.year == now.year &&
-        local.month == now.month &&
-        local.day == now.day) {
+    final diff = now.difference(local);
+
+    if (diff.inDays == 0 && local.day == now.day) {
       return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
     }
-    return '${local.month}/${local.day}';
+    if (diff.inDays == 1 || (diff.inDays == 0 && local.day != now.day)) {
+      return 'Yesterday';
+    }
+    if (diff.inDays < 7) {
+      return '${diff.inDays}d ago';
+    }
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    if (local.year == now.year) {
+      return '${months[local.month - 1]} ${local.day}';
+    }
+    return '${local.month}/${local.day}/${local.year.toString().substring(2)}';
   }
 }
 
@@ -211,7 +510,7 @@ class _ConversationSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
