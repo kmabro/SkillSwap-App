@@ -9,43 +9,43 @@ import '../../../domain/enums.dart';
 import '../../../services/repository_providers.dart';
 
 const List<String> kCommonLanguages = [
-  'English',
-  'Spanish',
-  'Mandarin Chinese',
-  'Hindi',
   'Arabic',
   'Bengali',
-  'Portuguese',
-  'Russian',
-  'Urdu',
-  'Indonesian',
+  'Czech',
+  'Dutch',
+  'English',
   'French',
   'German',
-  'Japanese',
-  'Swahili',
-  'Marathi',
-  'Telugu',
-  'Turkish',
-  'Tamil',
-  'Vietnamese',
-  'Korean',
-  'Italian',
-  'Polish',
-  'Ukrainian',
-  'Dutch',
-  'Persian (Farsi)',
-  'Pashto',
-  'Sindhi',
-  'Punjabi',
-  'Gujarati',
-  'Tagalog (Filipino)',
-  'Thai',
-  'Malay',
   'Greek',
-  'Swedish',
-  'Romanian',
+  'Gujarati',
   'Hebrew',
-  'Czech',
+  'Hindi',
+  'Indonesian',
+  'Italian',
+  'Japanese',
+  'Korean',
+  'Malay',
+  'Mandarin Chinese',
+  'Marathi',
+  'Pashto',
+  'Persian (Farsi)',
+  'Polish',
+  'Portuguese',
+  'Punjabi',
+  'Romanian',
+  'Russian',
+  'Sindhi',
+  'Spanish',
+  'Swahili',
+  'Swedish',
+  'Tagalog (Filipino)',
+  'Tamil',
+  'Telugu',
+  'Thai',
+  'Turkish',
+  'Ukrainian',
+  'Urdu',
+  'Vietnamese',
 ];
 
 const List<String> kLanguageProficiencies = [
@@ -114,7 +114,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   Future<void> _showAddLanguageDialog() async {
-    String selectedLang = kCommonLanguages.first;
+    String selectedLang = 'English';
     String selectedProf = kLanguageProficiencies[1]; // default Conversational
 
     await showDialog<void>(

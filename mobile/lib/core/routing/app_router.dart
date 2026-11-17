@@ -292,7 +292,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/profile/skills',
-        pageBuilder: (context, state) => _pushPage(const SkillsManagerScreen()),
+        pageBuilder: (context, state) {
+          final tab = state.uri.queryParameters['tab'];
+          final initialIndex = (tab == 'wanted' || tab == '1') ? 1 : 0;
+          return _pushPage(SkillsManagerScreen(initialIndex: initialIndex));
+        },
       ),
       // The whole admin subtree sits behind AdminGate: moderation tools only
       // open after a fresh password re-authentication (30-minute session), so

@@ -42,7 +42,7 @@ void main() {
           settingsProvider.overrideWith(
               (ref) => Stream.value(PlatformSettings.defaults)),
         ],
-        child: const MaterialApp(home: RequestsScreen()),
+        child: const MaterialApp(home: RequestsScreen(initialTabIndex: 1)),
       ),
     );
     await tester.pump();
@@ -72,7 +72,7 @@ void main() {
           settingsProvider.overrideWith(
               (ref) => Stream.value(PlatformSettings.defaults)),
         ],
-        child: const MaterialApp(home: RequestsScreen()),
+        child: const MaterialApp(home: RequestsScreen(initialTabIndex: 1)),
       ),
     );
     await tester.pump();

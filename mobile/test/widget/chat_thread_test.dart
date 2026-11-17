@@ -99,8 +99,8 @@ void main() {
     // System bubble shows friendly text without the raw prefix.
     expect(find.textContaining('Session is now active'), findsOneWidget);
     expect(find.textContaining('[SYSTEM]'), findsNothing);
-    // App bar shows the peer's name and presence.
-    expect(find.text('Other User'), findsOneWidget);
+    // App bar shows the peer's username and presence.
+    expect(find.text('@other'), findsOneWidget);
     expect(find.text('Active now'), findsOneWidget);
   });
 

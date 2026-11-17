@@ -12,7 +12,9 @@ import '../../../services/repository_providers.dart';
 
 /// Manage offered/wanted skills (max 10 per list, web parity).
 class SkillsManagerScreen extends ConsumerStatefulWidget {
-  const SkillsManagerScreen({super.key});
+  const SkillsManagerScreen({super.key, this.initialIndex = 0});
+
+  final int initialIndex;
 
   @override
   ConsumerState<SkillsManagerScreen> createState() =>
@@ -262,6 +264,7 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
     final skills = ref.watch(mySkillsProvider);
     return DefaultTabController(
       length: 2,
+      initialIndex: widget.initialIndex.clamp(0, 1),
       child: Builder(
         builder: (context) {
           final tabController = DefaultTabController.of(context);

@@ -37,6 +37,8 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  bool _showAllReviews = false;
+
   @override
   Widget build(BuildContext context) {
     final myUid = ref.watch(currentUidProvider);
@@ -97,11 +99,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 onPressed: () => context.go('/admin'),
               ),
             IconButton(
-              icon: const Icon(Icons.bookmarks_outlined),
-              tooltip: 'Saved peers',
-              onPressed: () => showSavedPeopleSheet(context, ref),
-            ),
-            IconButton(
               icon: const Icon(Icons.settings_outlined),
               tooltip: 'Settings',
               onPressed: () => context.push('/settings'),
@@ -158,7 +155,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           const SizedBox(height: 24),
           FadeIn(
             delay: const Duration(milliseconds: 60),
-            child: _aboutSection(context, profile, completion),
+            child: _aboutSection(context, profile, completion, isMe: isMe),
           ),
           const SizedBox(height: 20),
           FadeIn(
@@ -187,6 +184,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       skills: offered,
                       emptyHint: 'Add skills you want to offer.',
                       isMe: isMe,
+                      tabIndex: 0,
                     ),
                     const SizedBox(height: 14),
                     _skillSection(
@@ -197,6 +195,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       skills: wanted,
                       emptyHint: 'Add skills you want to learn.',
                       isMe: isMe,
+                      tabIndex: 1,
                     ),
                   ],
                 );
@@ -255,29 +254,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   // ------------------------------------------------------------ sections
 
-  String _formatSessionPreferences(List<int> days, List<String> times) {
-    const dayNames = {
-      1: 'Mon',
-      2: 'Tue',
-      3: 'Wed',
-      4: 'Thu',
-      5: 'Fri',
-      6: 'Sat',
-      7: 'Sun',
-    };
-    final formattedDays =
-        days.map((d) => dayNames[d] ?? '').where((s) => s.isNotEmpty).join(', ');
-    final formattedTimes = times
-        .map((t) => t.isEmpty ? '' : '${t[0].toUpperCase()}${t.substring(1)}')
-        .join(', ');
-    final parts = <String>[];
-    if (formattedDays.isNotEmpty) parts.add('Days: $formattedDays');
-    if (formattedTimes.isNotEmpty) parts.add('Times: $formattedTimes');
-    return parts.join(' • ');
-  }
-
   Widget _aboutSection(
-      BuildContext context, UserProfile profile, int completion) {
+      BuildContext context, UserProfile profile, int completion,
+      {required bool isMe}) {
     final theme = Theme.of(context);
     final hasBio = profile.bio.trim().isNotEmpty;
     return Column(
@@ -372,15 +351,122 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               ?.copyWith(fontWeight: FontWeight.w700)),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _formatSessionPreferences(
-                        profile.preferredDays, profile.preferredTimes),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color:
-                          theme.colorScheme.onSurface.withValues(alpha: 0.75),
+                  const SizedBox(height: 8),
+                  if (profile.preferredDays.isNotEmpty) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 52,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              'Days',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onSurface
+                                    .withValues(alpha: 0.7),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: profile.preferredDays.map((d) {
+                              const dayNames = {
+                                1: 'Mon',
+                                2: 'Tue',
+                                3: 'Wed',
+                                4: 'Thu',
+                                5: 'Fri',
+                                6: 'Sat',
+                                7: 'Sun',
+                              };
+                              final dayName = dayNames[d] ?? '';
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.surfaceContainerHighest
+                                      .withValues(alpha: 0.55),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: theme.colorScheme.outlineVariant
+                                        .withValues(alpha: 0.6),
+                                  ),
+                                ),
+                                child: Text(
+                                  dayName,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                  ],
+                  if (profile.preferredDays.isNotEmpty &&
+                      profile.preferredTimes.isNotEmpty)
+                    const SizedBox(height: 8),
+                  if (profile.preferredTimes.isNotEmpty) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 52,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              'Times',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onSurface
+                                    .withValues(alpha: 0.7),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: profile.preferredTimes.map((t) {
+                              final label = t.isEmpty
+                                  ? ''
+                                  : '${t[0].toUpperCase()}${t.substring(1)}';
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primary
+                                      .withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: theme.colorScheme.primary
+                                        .withValues(alpha: 0.25),
+                                  ),
+                                ),
+                                child: Text(
+                                  label,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
                 if (profile.socialLinks.values
                     .any((v) => v.trim().isNotEmpty)) ...[
@@ -437,7 +523,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ],
                   ),
                 ],
-                if (completion < 100) ...[
+                if (isMe && completion < 100) ...[
                   const SizedBox(height: 14),
                   Row(
                     children: [
@@ -525,9 +611,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 );
               }
 
+              final displayed =
+                  _showAllReviews ? reviews : reviews.take(3).toList();
+
               return Column(
                 children: [
-                  for (final r in reviews) ...[
+                  for (final r in displayed) ...[
                     AppCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -582,6 +671,42 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                     const SizedBox(height: 10),
                   ],
+                  if (reviews.length > 3)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Center(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            side: BorderSide(
+                              color: theme.colorScheme.outlineVariant,
+                            ),
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _showAllReviews = !_showAllReviews;
+                            });
+                          },
+                          icon: Icon(
+                            _showAllReviews
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                          ),
+                          label: Text(
+                            _showAllReviews
+                                ? 'Show less'
+                                : 'Show all ${reviews.length} reviews',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               );
             },
@@ -599,6 +724,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     required List<UserSkill> skills,
     required String emptyHint,
     required bool isMe,
+    int tabIndex = 0,
   }) {
     final theme = Theme.of(context);
     final tint = AppTints.brand(theme.brightness);
@@ -629,7 +755,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         icon: const Icon(Icons.add_circle_outline, size: 22),
                         color: theme.colorScheme.primary,
                         tooltip: 'Add / edit skills',
-                        onPressed: () => context.push('/profile/skills'),
+                        onPressed: () => context.push(
+                          '/profile/skills?tab=${tabIndex == 1 ? 'wanted' : 'offered'}',
+                        ),
                       ),
                   ],
                 ),
