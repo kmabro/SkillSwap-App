@@ -39,6 +39,10 @@ abstract class AuthRepository {
   Future<AppAuthUser> signInWithGoogle({bool allowNewUsers = true});
   Future<void> logout();
   Future<void> sendPasswordReset(String email);
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
   Future<void> deleteAccount({required String password});
 
   /// Live username-availability probe for the register form. Returns null
@@ -390,6 +394,27 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<void> sendPasswordReset(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email.trim().toLowerCase());
+    } on FirebaseAuthException catch (e) {
+      throw _mapAuthError(e);
+    }
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) {
+      throw const AuthFailure('You are not signed in.');
+    }
+    try {
+      final cred = EmailAuthProvider.credential(
+        email: user.email!,
+        password: currentPassword,
+      );
+      await user.reauthenticateWithCredential(cred);
+      await user.updatePassword(newPassword);
     } on FirebaseAuthException catch (e) {
       throw _mapAuthError(e);
     }

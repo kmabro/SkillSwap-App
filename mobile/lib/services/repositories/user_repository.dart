@@ -39,6 +39,7 @@ abstract class UserRepository {
   Stream<Set<String>> watchSavedUids(String myUid);
   Future<void> setSaved(String myUid, String targetUid, bool save);
 
+  Stream<Set<String>> watchBlockedUids(String myUid);
   Future<void> blockUser(String myUid, String otherUid, String otherName);
   Future<void> unblockUser(String myUid, String otherUid);
   Future<Set<String>> blockedUids(String myUid);
@@ -230,6 +231,18 @@ class FirebaseUserRepository implements UserRepository {
         .collection('blocks')
         .doc(BlockedUser.documentIdFor(myUid, otherUid))
         .delete();
+  }
+
+  @override
+  Stream<Set<String>> watchBlockedUids(String myUid) {
+    return _db
+        .collection('blocks')
+        .where('blockerUid', isEqualTo: myUid)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map((d) => (d.data()['blockedUid'] as String?) ?? '')
+            .where((u) => u.isNotEmpty)
+            .toSet());
   }
 
   @override

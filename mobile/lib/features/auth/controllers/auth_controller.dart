@@ -164,6 +164,27 @@ class AuthController extends AsyncNotifier<void> {
     }
   }
 
+  Future<bool> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    state = const AsyncLoading();
+    try {
+      await ref.read(authRepositoryProvider).changePassword(
+            currentPassword: currentPassword,
+            newPassword: newPassword,
+          );
+      state = const AsyncData(null);
+      return true;
+    } on Failure catch (e, st) {
+      state = AsyncError(e, st);
+      return false;
+    } catch (e, st) {
+      state = AsyncError(AuthFailure('$e'), st);
+      return false;
+    }
+  }
+
   Future<void> logout() async {
     await ref.read(authRepositoryProvider).logout();
   }

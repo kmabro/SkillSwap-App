@@ -142,6 +142,21 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final email = currentUser?.email;
+    if (email == null) {
+      throw const AuthFailure('You are not signed in.');
+    }
+    if (accounts[email] != currentPassword) {
+      throw const AuthFailure('Invalid credentials. Check and try again.');
+    }
+    accounts[email] = newPassword;
+  }
+
+  @override
   Future<void> deleteAccount({required String password}) async {
     final email = currentUser?.email;
     if (email == null) {

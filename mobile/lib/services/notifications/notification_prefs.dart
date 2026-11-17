@@ -51,6 +51,32 @@ class NotificationPrefsController extends Notifier<Set<NotificationType>> {
   bool isMuted(NotificationType type) => state.contains(type);
 }
 
+/// Direct chat messages notification preference.
+final chatNotifPrefProvider =
+    NotifierProvider<ChatNotifPrefController, bool>(
+        ChatNotifPrefController.new);
+
+class ChatNotifPrefController extends Notifier<bool> {
+  static const _key = 'skillswap_chat_notifs_enabled';
+
+  @override
+  bool build() {
+    Future(() async {
+      final prefs = await SharedPreferences.getInstance();
+      final val = prefs.getBool(_key) ?? true;
+      if (state != val) state = val;
+    });
+    return true; // enabled by default
+  }
+
+  Future<void> toggle() async {
+    final next = !state;
+    state = next;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_key, next);
+  }
+}
+
 /// Same store read from non-widget contexts (e.g. the push relay).
 class NotificationPrefs {
   static Future<Set<NotificationType>> muted() async {
