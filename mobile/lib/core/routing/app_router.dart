@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../config/admin_access.dart';
 import '../../services/repository_providers.dart';
 import '../../features/auth/screens/splash_lottie_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
@@ -122,7 +123,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) async {
       final authState = ref.read(authStateProvider);
       final myRole = ref.read(myRoleProvider);
-      final isAdmin = myRole == 'admin' || myRole == 'super_admin';
+      // The Firestore `role` is the authorization source of truth. The
+      // configured email is a routing hint only: on the first frame after
+      // sign-in the profile stream may not have emitted a role yet, and the
+      // designated admin must still go straight to /admin (never /home).
+      final isDesignatedAdmin =
+          AdminAccess.isDesignatedAdmin(authState.value?.email);
+      final isAdmin = myRole == 'admin' ||
+          myRole == 'super_admin' ||
+          isDesignatedAdmin;
       final loggedIn = authState.value != null;
       final verified = authState.value?.emailVerified ?? false;
       final loc = state.matchedLocation;

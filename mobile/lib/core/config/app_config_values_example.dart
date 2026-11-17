@@ -16,6 +16,11 @@
 class AppConfigValues {
   const AppConfigValues._();
 
+  // ---- Designated administrator -------------------------------------------
+  // Routing hint only; authorization is the role field on users/{uid}.
+  // The matching firestore.rules clause lets this VERIFIED email claim admin.
+  static const adminEmail = ''; // e.g. 'owner@gmail.com'
+
   // ---- Firebase (required) ------------------------------------------------
   static const firebaseApiKey = ''; // e.g. 'AIzaSy...'
   static const firebaseProjectId = ''; // e.g. 'skillswap-app-afb86'

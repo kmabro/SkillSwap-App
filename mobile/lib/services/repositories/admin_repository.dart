@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../core/config/admin_access.dart';
 import '../../core/errors/failures.dart';
 import '../../domain/enums.dart';
 import '../../domain/json_parser.dart';
@@ -274,6 +275,10 @@ abstract class AdminRepository {
   Future<void> setUserBlocked(String uid, bool blocked);
   Future<void> setUserRole(String uid, String role); // promote/demote
 
+  /// One-time, rules-sanctioned self-claim of the admin role by the
+  /// configured (verified) administrator email. No-op for everyone else.
+  Future<void> claimDesignatedAdminRole();
+
   Stream<List<UserReport>> watchReports();
   /// Web state machine: review | warn | resolve | block | unblock.
   Future<void> reportAction(String reportId, String action);
@@ -386,28 +391,28 @@ class FirebaseAdminRepository implements AdminRepository {
 
   @override
   Future<AdminStats> stats() async {
-    final totalUsers = await _count(_db.collection('users'));
-    final blockedUsers = await _count(_db.collection('users'),
-        filters: {'isBlocked': true});
-    final pending = await _count(_db.collection('exchangeRequests'),
-        filters: {'status': 'pending'});
-    final countered = await _count(_db.collection('exchangeRequests'),
-        filters: {'status': 'countered'});
-    final accepted = await _count(_db.collection('exchangeRequests'),
-        filters: {'status': 'accepted'});
-    final awaiting = await _count(_db.collection('exchangeRequests'),
-        filters: {'status': 'awaiting_confirmation'});
-    final completed = await _count(_db.collection('exchangeRequests'),
-        filters: {'status': 'completed'});
-    final pendingReports = await _count(_db.collection('reports'),
-        filters: {'status': 'pending'});
+    // All eight aggregates are independent — issue them in one wave instead
+    // of eight sequential round-trips (the dashboard used to feel sluggish
+    // on a cold open, especially over mobile data).
+    final users = _db.collection('users');
+    final requests = _db.collection('exchangeRequests');
+    final counts = await Future.wait<int>([
+      _count(users), // 0 total
+      _count(users, filters: {'isBlocked': true}), // 1 blocked
+      _count(requests, filters: {'status': 'pending'}), // 2
+      _count(requests, filters: {'status': 'countered'}), // 3
+      _count(requests, filters: {'status': 'accepted'}), // 4
+      _count(requests, filters: {'status': 'awaiting_confirmation'}), // 5
+      _count(requests, filters: {'status': 'completed'}), // 6
+      _count(_db.collection('reports'), filters: {'status': 'pending'}), // 7
+    ]);
     return AdminStats(
-      totalUsers: totalUsers,
-      blockedUsers: blockedUsers,
-      pendingRequests: pending + countered,
-      activeExchanges: accepted + awaiting,
-      completedExchanges: completed,
-      pendingReports: pendingReports,
+      totalUsers: counts[0],
+      blockedUsers: counts[1],
+      pendingRequests: counts[2] + counts[3],
+      activeExchanges: counts[4] + counts[5],
+      completedExchanges: counts[6],
+      pendingReports: counts[7],
     );
   }
 
@@ -458,6 +463,15 @@ class FirebaseAdminRepository implements AdminRepository {
     if (!const ['user', 'admin'].contains(role)) {
       throw const ValidationFailure('Invalid role.');
     }
+    // Defense in depth: the UI only exposes promote/demote to super admins,
+    // but a direct repository call must be rejected too.
+    final myUid = _bootstrap.auth.currentUser?.uid;
+    if (myUid == null) throw const PermissionFailure('Not signed in.');
+    final myRole = (await _db.collection('users').doc(myUid).get())
+        .data()?['role'] as String?;
+    if (myRole != 'super_admin') {
+      throw const PermissionFailure('Only super admins can change roles.');
+    }
     final target = await _db.collection('users').doc(uid).get();
     final data = target.data();
     if (data == null) throw const NotFoundFailure('User not found.');
@@ -471,6 +485,25 @@ class FirebaseAdminRepository implements AdminRepository {
           '${data['name'] ?? uid} to $role',
       targetType: 'user',
       targetId: uid,
+    );
+  }
+
+  @override
+  Future<void> claimDesignatedAdminRole() async {
+    final user = _bootstrap.auth.currentUser;
+    if (user == null || !AdminAccess.isDesignatedAdmin(user.email)) return;
+    final ref = _db.collection('users').doc(user.uid);
+    final data = await ref.get();
+    final role = data.data()?['role'] as String?;
+    if (role == 'admin' || role == 'super_admin') return;
+    // firestore.rules permits this write ONLY for the verified designated
+    // email and ONLY when `role` is the single affected field.
+    await ref.update({'role': 'admin'});
+    await _audit(
+      action: 'admin.self_claim',
+      summary: 'Designated administrator claimed the admin role',
+      targetType: 'user',
+      targetId: user.uid,
     );
   }
 
@@ -1061,13 +1094,23 @@ class FirebaseAdminRepository implements AdminRepository {
 
   @override
   Future<Map<String, UserProfile>> getUsersByIds(Set<String> uids) async {
-    final unique = uids.where((id) => id.isNotEmpty).toSet();
-    if (unique.isEmpty) return const {};
-    final docs = await Future.wait(
-        unique.map((id) => _db.collection('users').doc(id).get()));
+    final ids = uids.where((id) => id.isNotEmpty).toSet().toList();
+    if (ids.isEmpty) return const {};
+    // One `whereIn` query per ten ids instead of one document read per id —
+    // the feedback screen resolves a name for every review row.
+    const chunkSize = 10;
+    final snaps = await Future.wait([
+      for (var i = 0; i < ids.length; i += chunkSize)
+        _db
+            .collection('users')
+            .where(FieldPath.documentId,
+                whereIn: ids.sublist(i, (i + chunkSize).clamp(0, ids.length)))
+            .get(),
+    ]);
     return {
-      for (final d in docs)
-        if (d.exists) d.id: UserProfile.fromFirestore(d.id, d.data()!),
+      for (final snap in snaps)
+        for (final d in snap.docs)
+          d.id: UserProfile.fromFirestore(d.id, d.data()),
     };
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/config/admin_access.dart';
 import '../core/config/app_config_values.dart';
 import '../../domain/logic/matching_engine.dart';
 import '../../domain/models/admin_audit_log.dart';
@@ -182,6 +183,21 @@ final adminUserByIdProvider =
     FutureProvider.autoDispose.family<UserProfile?, String>((ref, uid) async {
   final users = await ref.watch(adminRepositoryProvider).getUsersByIds({uid});
   return users[uid];
+});
+
+/// One-time post-sign-in bootstrap. When the configured administrator is
+/// signed in, email-verified, and still has the plain `user` role, claim the
+/// admin role through the narrowly-scoped Firestore rule. No-op for everyone
+/// else and after the first successful claim. Watched from the app root so
+/// the admin panel works without a manual Firebase Console edit.
+final adminRoleBootstrapProvider = FutureProvider<void>((ref) async {
+  final auth = ref.watch(authStateProvider).value;
+  final me = ref.watch(meProvider).value;
+  if (auth == null || me == null || !auth.emailVerified) return;
+  if (!AdminAccess.isDesignatedAdmin(auth.email)) return;
+  final role = me.role;
+  if (role == 'admin' || role == 'super_admin') return;
+  await ref.read(adminRepositoryProvider).claimDesignatedAdminRole();
 });
 
 // ------------------------------------------------------------------- auth

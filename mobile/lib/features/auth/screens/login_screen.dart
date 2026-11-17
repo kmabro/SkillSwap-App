@@ -39,14 +39,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
     if (ok && mounted) {
       Haptics.success();
-      context.go('/home');
+      // Let the router's auth-aware redirect choose the destination:
+      // /admin for the designated admin, /verify-email when unverified,
+      // /home otherwise. Hard-coding /home here caused a visible user-side
+      // flash before the admin got bounced back to the admin area.
     }
   }
 
   Future<void> _google() async {
     final ok =
         await ref.read(authControllerProvider.notifier).signInWithGoogle();
-    if (ok && mounted) context.go('/home');
+    if (ok && mounted) Haptics.success();
   }
 
   @override

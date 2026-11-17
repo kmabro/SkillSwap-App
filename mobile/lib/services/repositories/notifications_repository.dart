@@ -8,6 +8,8 @@ abstract class NotificationsRepository {
   Stream<int> watchUnreadCount(String uid);
   Future<void> markRead(String uid, String notificationId);
   Future<void> markAllRead(String uid);
+  Future<void> deleteNotification(String notificationId);
+  Future<void> clearAll(String uid);
 }
 
 class FirebaseNotificationsRepository implements NotificationsRepository {
@@ -61,5 +63,25 @@ class FirebaseNotificationsRepository implements NotificationsRepository {
       batch.update(d.reference, {'isRead': true});
     }
     await batch.commit();
+  }
+
+  @override
+  Future<void> deleteNotification(String notificationId) async {
+    if (notificationId.isEmpty) return;
+    await _db.collection('notifications').doc(notificationId).delete().catchError((_) {});
+  }
+
+  @override
+  Future<void> clearAll(String uid) async {
+    if (uid.isEmpty) return;
+    final snap = await _db
+        .collection('notifications')
+        .where('uid', isEqualTo: uid)
+        .get();
+    final batch = _db.batch();
+    for (final d in snap.docs) {
+      batch.delete(d.reference);
+    }
+    await batch.commit().catchError((_) {});
   }
 }

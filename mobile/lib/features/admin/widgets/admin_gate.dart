@@ -4,7 +4,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../../core/config/app_config_values.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// Short-lived "admin unlocked" state.
@@ -20,27 +22,38 @@ class AdminSession {
   static DateTime? _unlockedAt;
   static String? _uid;
 
+  /// Overridable in tests so the 30-minute expiry can be verified without
+  /// actually waiting half an hour.
+  static DateTime Function() now = DateTime.now;
+
+  /// Bumped on every lock/unlock. Without this the "Lock admin area" button
+  /// only re-painted on the next 30-second timer tick (or not at all when
+  /// go_router treated a same-route navigation as a no-op).
+  static final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
   static bool isUnlocked(String? uid) {
     if (uid == null || uid != _uid) return false;
     final at = _unlockedAt;
     if (at == null) return false;
-    return DateTime.now().difference(at) < unlockedFor;
+    return now().difference(at) < unlockedFor;
   }
 
   static void unlock(String uid) {
     _uid = uid;
-    _unlockedAt = DateTime.now();
+    _unlockedAt = now();
+    revision.value++;
   }
 
   static void lock() {
     _uid = null;
     _unlockedAt = null;
+    revision.value++;
   }
 
   static Duration get remaining {
     final at = _unlockedAt;
     if (at == null) return Duration.zero;
-    final left = unlockedFor - DateTime.now().difference(at);
+    final left = unlockedFor - now().difference(at);
     return left.isNegative ? Duration.zero : left;
   }
 }
@@ -143,28 +156,84 @@ class _AdminGateState extends State<AdminGate> {
     }
   }
 
+  /// Google-only admins have no password to re-enter, so re-authenticate
+  /// with a fresh Google credential instead. Previously they were told to
+  /// "sign out and back in", which could never unlock the admin area because
+  /// signing back in with Google still leaves [hasPassword] false.
+  Future<void> _unlockWithGoogle() async {
+    final user = _user;
+    if (user == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final googleSignIn = GoogleSignIn(
+        scopes: const ['email'],
+        serverClientId: AppConfigValues.googleServerClientId.isEmpty
+            ? null
+            : AppConfigValues.googleServerClientId,
+      );
+      final account =
+          await googleSignIn.signInSilently() ?? await googleSignIn.signIn();
+      if (account == null) {
+        setState(() => _error = 'Google sign-in was cancelled.');
+        return;
+      }
+      final tokens = await account.authentication;
+      await user.reauthenticateWithCredential(
+        GoogleAuthProvider.credential(
+          idToken: tokens.idToken,
+          accessToken: tokens.accessToken,
+        ),
+      );
+      AdminSession.unlock(user.uid);
+    } on FirebaseAuthException catch (e) {
+      setState(() {
+        _error = switch (e.code) {
+          'too-many-requests' =>
+            'Too many attempts — wait a moment and try again.',
+          _ => 'Could not verify: ${e.message ?? e.code}',
+        };
+      });
+    } catch (_) {
+      setState(() =>
+          _error = 'Could not verify your Google account. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final user = _user;
-    if (user != null && AdminSession.isUnlocked(user.uid)) {
-      return widget.child;
-    }
-    return _LockScreen(
-      busy: _busy,
-      error: _error,
-      obscure: _obscure,
-      controller: _password,
-      focus: _focus,
-      hasPassword: user?.providerData
-              .any((p) => p.providerId == 'password') ??
-          false,
-      email: user?.email,
-      mfaEnabled: _mfaEnabled,
-      onToggleObscure: () => setState(() => _obscure = !_obscure),
-      onUnlock: _unlock,
-      onSignOut: () async {
-        AdminSession.lock();
-        await FirebaseAuth.instance.signOut();
+    // Rebuild the moment AdminSession.lock()/unlock() is called, so the
+    // lock button and the 30-minute timer take effect immediately.
+    return ValueListenableBuilder<int>(
+      valueListenable: AdminSession.revision,
+      builder: (context, _, __) {
+        final user = _user;
+        if (user != null && AdminSession.isUnlocked(user.uid)) {
+          return widget.child;
+        }
+        return _LockScreen(
+          busy: _busy,
+          error: _error,
+          obscure: _obscure,
+          controller: _password,
+          focus: _focus,
+          hasPassword:
+              user?.providerData.any((p) => p.providerId == 'password') ??
+                  false,
+          email: user?.email,
+          mfaEnabled: _mfaEnabled,
+          onToggleObscure: () => setState(() => _obscure = !_obscure),
+          onUnlock: _unlock,
+          onUnlockGoogle: _unlockWithGoogle,
+          onSignOut: () async {
+            AdminSession.lock();
+            await FirebaseAuth.instance.signOut();
+          },
+        );
       },
     );
   }
@@ -182,6 +251,7 @@ class _LockScreen extends StatelessWidget {
     required this.mfaEnabled,
     required this.onToggleObscure,
     required this.onUnlock,
+    required this.onUnlockGoogle,
     required this.onSignOut,
   });
 
@@ -195,6 +265,7 @@ class _LockScreen extends StatelessWidget {
   final bool mfaEnabled;
   final VoidCallback onToggleObscure;
   final VoidCallback onUnlock;
+  final VoidCallback onUnlockGoogle;
   final VoidCallback onSignOut;
 
   @override
@@ -301,16 +372,21 @@ class _LockScreen extends StatelessWidget {
                   const SizedBox(height: 20),
                   if (!hasPassword) ...[
                     Text(
-                      'This account signs in with Google, so there is no '
-                      'password to confirm. Sign out and back in to unlock '
-                      'the admin area.',
+                      'This account signs in with Google. Confirm with your '
+                      'Google account to unlock moderation tools.',
                       style: theme.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 16),
-                    OutlinedButton.icon(
-                      onPressed: onSignOut,
-                      icon: const Icon(Icons.logout),
-                      label: const Text('Sign out'),
+                    FilledButton.icon(
+                      onPressed: busy ? null : onUnlockGoogle,
+                      icon: const Icon(Icons.lock_open, size: 18),
+                      label: const Text('Confirm with Google'),
+                    ),
+                    const SizedBox(height: 6),
+                    TextButton.icon(
+                      onPressed: busy ? null : onSignOut,
+                      icon: const Icon(Icons.logout, size: 16),
+                      label: const Text('Sign out instead'),
                     ),
                   ] else ...[
                     TextField(

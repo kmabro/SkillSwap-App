@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:skillswap_mobile/core/errors/failures.dart';
+import 'package:skillswap_mobile/domain/models/app_notification.dart';
 import 'package:skillswap_mobile/domain/models/chat_message.dart';
 import 'package:skillswap_mobile/domain/models/user_profile.dart';
 import 'package:skillswap_mobile/services/repositories/auth_repository.dart';
 import 'package:skillswap_mobile/services/repositories/chat_repository.dart';
+import 'package:skillswap_mobile/services/repositories/notifications_repository.dart';
 
 /// In-memory auth fake for controller/widget tests — no Firebase involved.
 class FakeAuthRepository implements AuthRepository {
@@ -347,3 +349,60 @@ UserProfile fakeProfile(String uid, {String name = 'Test User'}) =>
       email: '$uid@example.com',
       lastSeenAt: DateTime.now(),
     );
+
+class FakeNotificationsRepository implements NotificationsRepository {
+  FakeNotificationsRepository({List<AppNotification> initial = const []})
+      : _items = List.of(initial);
+
+  final List<AppNotification> _items;
+  final StreamController<List<AppNotification>> _controller =
+      StreamController<List<AppNotification>>.broadcast();
+
+  void _emit() {
+    _controller.add(List.unmodifiable(_items));
+  }
+
+  @override
+  Stream<List<AppNotification>> watchNotifications(String uid, {int limit = 40}) {
+    Future.microtask(_emit);
+    return _controller.stream;
+  }
+
+  @override
+  Stream<int> watchUnreadCount(String uid) {
+    return _controller.stream.map((list) => list.where((n) => !n.isRead).length);
+  }
+
+  @override
+  Future<void> markRead(String uid, String notificationId) async {
+    final idx = _items.indexWhere((n) => n.id == notificationId);
+    if (idx >= 0) {
+      _items[idx] = _items[idx].copyWith(isRead: true);
+      _emit();
+    }
+  }
+
+  @override
+  Future<void> markAllRead(String uid) async {
+    for (int i = 0; i < _items.length; i++) {
+      _items[i] = _items[i].copyWith(isRead: true);
+    }
+    _emit();
+  }
+
+  @override
+  Future<void> deleteNotification(String notificationId) async {
+    _items.removeWhere((n) => n.id == notificationId);
+    _emit();
+  }
+
+  @override
+  Future<void> clearAll(String uid) async {
+    _items.clear();
+    _emit();
+  }
+
+  void dispose() {
+    _controller.close();
+  }
+}

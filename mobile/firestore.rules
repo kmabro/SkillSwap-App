@@ -21,6 +21,18 @@ service cloud.firestore {
          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'super_admin']);
     }
 
+    // One-time bootstrap for the configured administrator account. This is
+    // NOT a general role-escalation path: Firebase Auth owns the email claim
+    // and `email_verified` must be true, so only the real mailbox owner can
+    // ever satisfy it. After the role is set, every other authorization goes
+    // through isAdmin() above. Remove this helper for a public deployment
+    // where admins are provisioned out-of-band.
+    function isDesignatedAdminIdentity() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'kmabro786110@gmail.com';
+    }
+
     // ------------------------------------------------------------- users
     match /users/{uid} {
       // get-by-id is public so login-by-username can resolve the email
@@ -31,6 +43,16 @@ service cloud.firestore {
       allow create: if isMe(uid)
         && request.resource.data.role == 'user'
         && request.resource.data.isBlocked == false;
+      // Designated admin may claim the admin role at registration time.
+      allow create: if isMe(uid)
+        && isDesignatedAdminIdentity()
+        && request.resource.data.role == 'admin'
+        && request.resource.data.isBlocked == false;
+      // ...or upgrade an existing account once (role is the only field touched).
+      allow update: if isMe(uid)
+        && isDesignatedAdminIdentity()
+        && request.resource.data.role == 'admin'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']);
       // Own profile: limited fields, never role/isBlocked/aggregate counters.
       // The ONLY non-owner write allowed is the constrained rating increment
       // performed by the review flow: count +1 and sum +1..5, nothing else.

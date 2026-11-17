@@ -6,12 +6,16 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'core/widgets/config_required_screen.dart';
 import 'services/firebase/firebase_providers.dart';
+import 'services/repository_providers.dart';
 
 class SkillSwapApp extends ConsumerWidget {
   const SkillSwapApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Fire-and-forget: promotes the configured admin email once, so the
+    // admin area is fully authorized without a manual Firestore edit.
+    ref.watch(adminRoleBootstrapProvider);
     final bootstrap = ref.watch(firebaseBootstrapProvider);
     final router = ref.watch(appRouterProvider);
     final themeMode = ref.watch(themeModeProvider);
