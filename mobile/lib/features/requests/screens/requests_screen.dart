@@ -33,8 +33,7 @@ class RequestsScreen extends ConsumerWidget {
         appBar: AppBar(
           title: const Text('Exchanges'),
           bottom: const TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
+            labelPadding: EdgeInsets.symmetric(horizontal: 4),
             tabs: [
               Tab(text: 'Active'),
               Tab(text: 'Incoming'),
