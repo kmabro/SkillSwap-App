@@ -275,8 +275,8 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
                   title: const Text('My Skills'),
                   bottom: const TabBar(
                     tabs: [
-                      Tab(text: 'I can teach'),
-                      Tab(text: 'I want to learn'),
+                      Tab(text: 'Skills I Offer'),
+                      Tab(text: 'Skills I Want'),
                     ],
                   ),
                 ),
@@ -284,7 +284,7 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
                   heroTag: 'add-skill',
                   onPressed: () => _add(kind),
                   icon: const Icon(Icons.add_rounded),
-                  label: Text(teaching ? 'Teach a skill' : 'Learn a skill'),
+                  label: Text(teaching ? 'Add Offered Skill' : 'Add Wanted Skill'),
                 ),
                 body: MeshAtmosphere(
                   child: skills.when(
@@ -321,20 +321,20 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
       return Center(
         child: EmptyState(
           icon: kind == SkillKind.offered
-              ? Icons.school_outlined
+              ? Icons.handshake_outlined
               : Icons.lightbulb_outline,
           title: kind == SkillKind.offered
-              ? 'No teaching skills yet'
-              : 'No learning skills yet',
+              ? 'No offered skills yet'
+              : 'No wanted skills yet',
           message: kind == SkillKind.offered
-              ? 'Add skills you know well to get matched with people who want to learn.'
-              : 'Add skills you want to learn to discover mentors and peers.',
+              ? 'Add skills you can share to get matched with peers who want to learn.'
+              : 'Add skills you want to learn to discover swap partners.',
           action: FilledButton.icon(
             onPressed: () => _add(kind),
             icon: const Icon(Icons.add_rounded),
             label: Text(kind == SkillKind.offered
-                ? 'Add Teaching Skill'
-                : 'Add Learning Skill'),
+                ? 'Add Offered Skill'
+                : 'Add Wanted Skill'),
           ),
         ),
       );

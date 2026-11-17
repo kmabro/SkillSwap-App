@@ -8,6 +8,53 @@ import '../../../core/widgets/user_widgets.dart';
 import '../../../domain/enums.dart';
 import '../../../services/repository_providers.dart';
 
+const List<String> kCommonLanguages = [
+  'English',
+  'Spanish',
+  'Mandarin Chinese',
+  'Hindi',
+  'Arabic',
+  'Bengali',
+  'Portuguese',
+  'Russian',
+  'Urdu',
+  'Indonesian',
+  'French',
+  'German',
+  'Japanese',
+  'Swahili',
+  'Marathi',
+  'Telugu',
+  'Turkish',
+  'Tamil',
+  'Vietnamese',
+  'Korean',
+  'Italian',
+  'Polish',
+  'Ukrainian',
+  'Dutch',
+  'Persian (Farsi)',
+  'Pashto',
+  'Sindhi',
+  'Punjabi',
+  'Gujarati',
+  'Tagalog (Filipino)',
+  'Thai',
+  'Malay',
+  'Greek',
+  'Swedish',
+  'Romanian',
+  'Hebrew',
+  'Czech',
+];
+
+const List<String> kLanguageProficiencies = [
+  'Basic',
+  'Conversational',
+  'Fluent',
+  'Native/Bilingual',
+];
+
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -16,8 +63,15 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
+  final _name = TextEditingController();
   final _bio = TextEditingController();
   final _location = TextEditingController();
+  final _portfolio = TextEditingController();
+  final _linkedin = TextEditingController();
+  final _github = TextEditingController();
+  final _twitter = TextEditingController();
+
+  Map<String, String> _languages = {};
   AvailabilityStatus? _status;
   bool? _showEmail;
   List<int> _preferredDays = const <int>[];
@@ -49,24 +103,135 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   @override
   void dispose() {
+    _name.dispose();
     _bio.dispose();
     _location.dispose();
+    _portfolio.dispose();
+    _linkedin.dispose();
+    _github.dispose();
+    _twitter.dispose();
     super.dispose();
+  }
+
+  Future<void> _showAddLanguageDialog() async {
+    String selectedLang = kCommonLanguages.first;
+    String selectedProf = kLanguageProficiencies[1]; // default Conversational
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('Add language'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Language',
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedLang,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      items: kCommonLanguages.map((l) {
+                        return DropdownMenuItem(value: l, child: Text(l));
+                      }).toList(),
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => selectedLang = v);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Proficiency',
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: kLanguageProficiencies.map((prof) {
+                        final selected = selectedProf == prof;
+                        return ChoiceChip(
+                          label: Text(prof, style: const TextStyle(fontSize: 12)),
+                          selected: selected,
+                          onSelected: (on) {
+                            if (on) setDialogState(() => selectedProf = prof);
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    setState(() {
+                      _languages = Map<String, String>.from(_languages)
+                        ..[selectedLang] = selectedProf;
+                    });
+                    Navigator.pop(ctx);
+                  },
+                  child: const Text('Add'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _save() async {
     final uid = ref.read(currentUidProvider);
     if (uid == null || _saving) return;
+
+    final trimmedName = _name.text.trim();
+    if (trimmedName.isEmpty) {
+      showAppError(context, 'Name cannot be empty.');
+      return;
+    }
+
     setState(() => _saving = true);
     try {
+      final socialMap = <String, String>{};
+      if (_portfolio.text.trim().isNotEmpty) {
+        socialMap['portfolio'] = _portfolio.text.trim();
+      }
+      if (_linkedin.text.trim().isNotEmpty) {
+        socialMap['linkedin'] = _linkedin.text.trim();
+      }
+      if (_github.text.trim().isNotEmpty) {
+        socialMap['github'] = _github.text.trim();
+      }
+      if (_twitter.text.trim().isNotEmpty) {
+        socialMap['twitter'] = _twitter.text.trim();
+      }
+
       await ref.read(userRepositoryProvider).updateProfile(
             uid,
+            name: trimmedName,
             bio: _bio.text,
             location: _location.text,
             availabilityStatus: _status,
             showEmailOnProfile: _showEmail,
             preferredDays: _preferredDays,
             preferredTimes: _preferredTimes,
+            languages: _languages,
+            socialLinks: socialMap,
           );
       if (mounted) {
         showAppMessage(context, 'Profile updated.');
@@ -82,16 +247,26 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(meProvider).value;
-    if (me == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (me == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     if (!_initialized) {
       _initialized = true;
+      _name.text = me.name;
       _bio.text = me.bio;
       _location.text = me.location;
+      _portfolio.text = me.socialLinks['portfolio'] ?? '';
+      _linkedin.text = me.socialLinks['linkedin'] ?? '';
+      _github.text = me.socialLinks['github'] ?? '';
+      _twitter.text = me.socialLinks['twitter'] ?? '';
+      _languages = Map<String, String>.from(me.languages);
       _status = me.availabilityStatus;
       _showEmail = me.showEmailOnProfile;
       _preferredDays = List<int>.of(me.preferredDays);
       _preferredTimes = List<String>.of(me.preferredTimes);
     }
+
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -128,9 +303,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   bottom: 0,
                   child: CircleAvatar(
                     radius: 18,
-                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    backgroundColor: theme.colorScheme.primary,
                     child: IconButton(
-                      icon: const Icon(Icons.photo_camera, size: 18, color: Colors.white),
+                      icon: const Icon(Icons.photo_camera,
+                          size: 18, color: Colors.white),
                       onPressed: _uploadingAvatar ? null : _pickAvatar,
                     ),
                   ),
@@ -149,26 +325,63 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       : 'Add profile picture'),
             ),
           ),
+          const SizedBox(height: 8),
+
+          // Username (locked handle)
+          TextFormField(
+            initialValue: '@${me.username}',
+            enabled: false,
+            decoration: InputDecoration(
+              labelText: 'Username',
+              prefixIcon: const Icon(Icons.alternate_email_rounded),
+              suffixIcon: const Icon(Icons.lock_outline_rounded, size: 18),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              filled: true,
+              fillColor: theme.colorScheme.onSurface.withValues(alpha: 0.04),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Display Name
+          TextFormField(
+            controller: _name,
+            maxLength: 50,
+            decoration: InputDecoration(
+              labelText: 'Full name',
+              prefixIcon: const Icon(Icons.person_outline_rounded),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          // Bio
           TextFormField(
             controller: _bio,
             maxLines: 4,
             maxLength: 300,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Bio',
               alignLabelWithHint: true,
+              hintText: 'Tell peers what you love to share and what you want to learn...',
               helperText: 'Up to 300 characters',
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
           const SizedBox(height: 12),
+
+          // Location
           TextFormField(
             controller: _location,
             maxLength: 120,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Location',
-              prefixIcon: Icon(Icons.place_outlined),
+              prefixIcon: const Icon(Icons.place_outlined),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
           const SizedBox(height: 12),
+
+          // Availability Status
           SegmentedButton<AvailabilityStatus>(
             segments: const [
               ButtonSegment(
@@ -182,15 +395,175 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             onSelectionChanged: (selection) =>
                 setState(() => _status = selection.first),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+
+          // Languages Spoken Card
+          Card(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.translate_rounded,
+                          size: 18, color: theme.colorScheme.primary),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Languages spoken',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 14),
+                        ),
+                      ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        onPressed: _showAddLanguageDialog,
+                        icon: const Icon(Icons.add_rounded, size: 16),
+                        label: const Text('Add', style: TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                  if (_languages.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'No languages added yet. Add languages so peers know how to communicate.',
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.55)),
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: _languages.entries.map((entry) {
+                          return Chip(
+                            avatar: const Icon(Icons.language_rounded, size: 16),
+                            label: Text(
+                              '${entry.key} (${entry.value})',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            deleteIcon: const Icon(Icons.close_rounded, size: 16),
+                            onDeleted: () {
+                              setState(() {
+                                _languages = Map<String, String>.from(_languages)
+                                  ..remove(entry.key);
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Social & Portfolio Links Card
+          Card(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.link_rounded,
+                          size: 18, color: theme.colorScheme.primary),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Social & Portfolio links (optional)',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 14),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _portfolio,
+                    decoration: InputDecoration(
+                      labelText: 'Portfolio / Website',
+                      hintText: 'https://yourportfolio.com',
+                      prefixIcon: const Icon(Icons.language_rounded, size: 18),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _linkedin,
+                    decoration: InputDecoration(
+                      labelText: 'LinkedIn',
+                      hintText: 'https://linkedin.com/in/username',
+                      prefixIcon: const Icon(Icons.work_outline_rounded, size: 18),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _github,
+                    decoration: InputDecoration(
+                      labelText: 'GitHub',
+                      hintText: 'https://github.com/username',
+                      prefixIcon: const Icon(Icons.code_rounded, size: 18),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _twitter,
+                    decoration: InputDecoration(
+                      labelText: 'Twitter / X',
+                      hintText: 'https://x.com/username',
+                      prefixIcon: const Icon(Icons.alternate_email_rounded, size: 18),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Show email on profile
           SwitchListTile(
             title: const Text('Show email on profile'),
             subtitle: const Text('Otherwise only you and admins can see it.'),
             value: _showEmail ?? false,
             onChanged: (v) => setState(() => _showEmail = v),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+
+          // Session preferences
           Card(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -271,6 +644,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 24),
         ],
       ),
     );

@@ -3,7 +3,7 @@ import 'package:skillswap_mobile/domain/logic/trust_metrics.dart';
 
 void main() {
   group('TrustMetrics.compute (web compute_user_trust_metrics)', () {
-    test('no received requests → 100% response rate, no badges', () {
+    test('no received requests → null response rate (displayed as dash), no badges', () {
       final m = TrustMetrics.compute(
         receivedTotal: 0,
         acceptedTotal: 0,
@@ -11,7 +11,7 @@ void main() {
         participationTotal: 0,
         averageRating: null,
       );
-      expect(m.responseRate, 100);
+      expect(m.responseRate, isNull);
       expect(m.completionRate, isNull);
       expect(m.badges, isEmpty);
     });

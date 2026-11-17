@@ -18,6 +18,8 @@ class UserProfile {
     this.showEmailOnProfile = false,
     this.preferredDays = const <int>[],
     this.preferredTimes = const <String>[],
+    this.languages = const <String, String>{},
+    this.socialLinks = const <String, String>{},
     this.ratingSum = 0,
     this.ratingCount = 0,
     this.completedExchanges = 0,
@@ -49,6 +51,13 @@ class UserProfile {
   /// Used as soft hints when proposing session times.
   final List<int> preferredDays;
   final List<String> preferredTimes;
+
+  /// Spoken languages mapped to proficiency:
+  /// ('Basic' | 'Conversational' | 'Fluent' | 'Native/Bilingual').
+  final Map<String, String> languages;
+
+  /// Social & portfolio links ('portfolio', 'linkedin', 'github', 'twitter').
+  final Map<String, String> socialLinks;
 
   // Denormalized aggregates (maintained transactionally on review submit).
   final int ratingSum;
@@ -86,6 +95,8 @@ class UserProfile {
     bool? showEmailOnProfile,
     List<int>? preferredDays,
     List<String>? preferredTimes,
+    Map<String, String>? languages,
+    Map<String, String>? socialLinks,
     int? ratingSum,
     int? ratingCount,
     int? completedExchanges,
@@ -111,6 +122,8 @@ class UserProfile {
       showEmailOnProfile: showEmailOnProfile ?? this.showEmailOnProfile,
       preferredDays: preferredDays ?? this.preferredDays,
       preferredTimes: preferredTimes ?? this.preferredTimes,
+      languages: languages ?? this.languages,
+      socialLinks: socialLinks ?? this.socialLinks,
       ratingSum: ratingSum ?? this.ratingSum,
       ratingCount: ratingCount ?? this.ratingCount,
       completedExchanges: completedExchanges ?? this.completedExchanges,
@@ -141,6 +154,8 @@ class UserProfile {
       showEmailOnProfile: JsonParser.boolOf(map, 'showEmailOnProfile'),
       preferredDays: JsonParser.intListOf(map, 'preferredDays'),
       preferredTimes: JsonParser.stringListOf(map, 'preferredTimes'),
+      languages: JsonParser.stringMapOf(map, 'languages'),
+      socialLinks: JsonParser.stringMapOf(map, 'socialLinks'),
       ratingSum: JsonParser.intOf(map, 'ratingSum'),
       ratingCount: JsonParser.intOf(map, 'ratingCount'),
       completedExchanges: JsonParser.intOf(map, 'completedExchanges'),
@@ -167,6 +182,8 @@ class UserProfile {
         'showEmailOnProfile': showEmailOnProfile,
         'preferredDays': preferredDays,
         'preferredTimes': preferredTimes,
+        'languages': languages,
+        'socialLinks': socialLinks,
         'ratingSum': ratingSum,
         'ratingCount': ratingCount,
         'completedExchanges': completedExchanges,

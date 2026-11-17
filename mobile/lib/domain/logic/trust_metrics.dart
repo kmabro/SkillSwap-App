@@ -2,13 +2,13 @@
 /// computed from received requests only.
 class TrustMetrics {
   const TrustMetrics({
-    required this.responseRate,
+    this.responseRate,
     this.completionRate,
     required this.badges,
   });
 
-  /// Percent of received requests that were accepted (0–100, 100 when none).
-  final double responseRate;
+  /// Percent of received requests that were accepted or responded to (0–100, null when none received).
+  final double? responseRate;
 
   /// Completed ÷ accepted (0–100), null when nothing accepted.
   final double? completionRate;
@@ -26,14 +26,16 @@ class TrustMetrics {
     required int participationTotal,
     required double? averageRating,
   }) {
-    final responseRate =
-        receivedTotal == 0 ? 100.0 : (acceptedTotal / receivedTotal) * 100;
+    final double? responseRate = receivedTotal == 0
+        ? null
+        : ((acceptedTotal / receivedTotal) * 100).clamp(0.0, 100.0);
     final completionRate =
         acceptedTotal == 0 ? null : (completedTotal / acceptedTotal) * 100;
 
     final badges = <TrustBadge>{};
     final completionForBadge = completionRate ?? 0;
-    if (responseRate >= 80 &&
+    final responseForBadge = responseRate ?? 0.0;
+    if (responseForBadge >= 80 &&
         completionForBadge >= 60 &&
         (averageRating ?? 0) >= 4) {
       badges.add(TrustBadge.trustedUser);

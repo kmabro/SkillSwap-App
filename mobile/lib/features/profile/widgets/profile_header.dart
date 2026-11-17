@@ -45,7 +45,9 @@ class ProfileHeader extends StatelessWidget {
               _StatStrip(
                 rating: profile.averageRating?.toStringAsFixed(1) ?? '—',
                 exchanges: '${profile.completedExchanges}',
-                responseRate: '${trust.responseRate.toStringAsFixed(0)}%',
+                responseRate: trust.responseRate == null
+                    ? '—'
+                    : '${trust.responseRate!.toStringAsFixed(0)}%',
               ),
             ],
           ),

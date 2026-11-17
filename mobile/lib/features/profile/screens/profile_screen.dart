@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -97,21 +98,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             IconButton(
               icon: const Icon(Icons.bookmarks_outlined),
-              tooltip: 'Saved people',
+              tooltip: 'Saved peers',
               onPressed: () => showSavedPeopleSheet(context, ref),
             ),
             IconButton(
-              icon: const Icon(Icons.library_add),
-              tooltip: 'Add / edit skills',
-              onPressed: () => context.push('/profile/skills'),
-            ),
-            IconButton(
-              icon: const Icon(Icons.edit),
-              tooltip: 'Edit profile',
-              onPressed: () => context.push('/profile/edit'),
-            ),
-            IconButton(
-              icon: const Icon(Icons.settings),
+              icon: const Icon(Icons.settings_outlined),
               tooltip: 'Settings',
               onPressed: () => context.push('/settings'),
             ),
@@ -147,6 +138,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         padding: const EdgeInsets.only(bottom: 28),
         children: [
           FadeIn(child: ProfileHeader(profile: profile, trust: trust)),
+          if (isMe) ...[
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+              child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(42),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: () => context.push('/profile/edit'),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Edit profile',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
           FadeIn(
             delay: const Duration(milliseconds: 60),
@@ -173,19 +181,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   children: [
                     _skillSection(
                       context,
-                      title: 'Can teach',
-                      subtitle: 'Skills shared with partners',
-                      icon: Icons.school_outlined,
+                      title: isMe ? 'Skills I Offer' : 'Skills Offered',
+                      subtitle: 'Skills shared with peers',
+                      icon: Icons.handshake_outlined,
                       skills: offered,
-                      emptyHint: 'Add skills you can teach.',
+                      emptyHint: 'Add skills you want to offer.',
                       isMe: isMe,
                     ),
                     const SizedBox(height: 14),
                     _skillSection(
                       context,
-                      title: 'Wants to learn',
-                      subtitle: 'Goals for the next swap',
-                      icon: Icons.auto_stories_outlined,
+                      title: isMe ? 'Skills I Want' : 'Skills Wanted',
+                      subtitle: 'Skills you want to learn from peers',
+                      icon: Icons.auto_awesome_outlined,
                       skills: wanted,
                       emptyHint: 'Add skills you want to learn.',
                       isMe: isMe,
@@ -247,6 +255,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   // ------------------------------------------------------------ sections
 
+  String _formatSessionPreferences(List<int> days, List<String> times) {
+    const dayNames = {
+      1: 'Mon',
+      2: 'Tue',
+      3: 'Wed',
+      4: 'Thu',
+      5: 'Fri',
+      6: 'Sat',
+      7: 'Sun',
+    };
+    final formattedDays =
+        days.map((d) => dayNames[d] ?? '').where((s) => s.isNotEmpty).join(', ');
+    final formattedTimes = times
+        .map((t) => t.isEmpty ? '' : '${t[0].toUpperCase()}${t.substring(1)}')
+        .join(', ');
+    final parts = <String>[];
+    if (formattedDays.isNotEmpty) parts.add('Days: $formattedDays');
+    if (formattedTimes.isNotEmpty) parts.add('Times: $formattedTimes');
+    return parts.join(' • ');
+  }
+
   Widget _aboutSection(
       BuildContext context, UserProfile profile, int completion) {
     final theme = Theme.of(context);
@@ -279,6 +308,132 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       const SizedBox(width: 5),
                       Text(profile.location,
                           style: theme.textTheme.bodyMedium),
+                    ],
+                  ),
+                ],
+                if (profile.languages.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Divider(height: 1),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Icon(Icons.translate_rounded,
+                          size: 16, color: theme.colorScheme.primary),
+                      const SizedBox(width: 6),
+                      Text('Languages',
+                          style: theme.textTheme.labelMedium
+                              ?.copyWith(fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: profile.languages.entries.map((entry) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary
+                              .withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                              color: theme.colorScheme.primary
+                                  .withValues(alpha: 0.2)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(entry.key,
+                                style: theme.textTheme.bodySmall
+                                    ?.copyWith(fontWeight: FontWeight.w600)),
+                            Text(' · ${entry.value}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.6))),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+                if (profile.preferredDays.isNotEmpty ||
+                    profile.preferredTimes.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Divider(height: 1),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Icon(Icons.schedule_rounded,
+                          size: 16, color: theme.colorScheme.primary),
+                      const SizedBox(width: 6),
+                      Text('Session Availability',
+                          style: theme.textTheme.labelMedium
+                              ?.copyWith(fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _formatSessionPreferences(
+                        profile.preferredDays, profile.preferredTimes),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color:
+                          theme.colorScheme.onSurface.withValues(alpha: 0.75),
+                    ),
+                  ),
+                ],
+                if (profile.socialLinks.values
+                    .any((v) => v.trim().isNotEmpty)) ...[
+                  const SizedBox(height: 12),
+                  const Divider(height: 1),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Icon(Icons.link_rounded,
+                          size: 16, color: theme.colorScheme.primary),
+                      const SizedBox(width: 6),
+                      Text('Links & Portfolio',
+                          style: theme.textTheme.labelMedium
+                              ?.copyWith(fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if ((profile.socialLinks['portfolio'] ?? '')
+                          .trim()
+                          .isNotEmpty)
+                        _SocialPill(
+                          label: 'Portfolio',
+                          icon: Icons.language_rounded,
+                          url: profile.socialLinks['portfolio']!,
+                        ),
+                      if ((profile.socialLinks['linkedin'] ?? '')
+                          .trim()
+                          .isNotEmpty)
+                        _SocialPill(
+                          label: 'LinkedIn',
+                          icon: Icons.work_outline_rounded,
+                          url: profile.socialLinks['linkedin']!,
+                        ),
+                      if ((profile.socialLinks['github'] ?? '')
+                          .trim()
+                          .isNotEmpty)
+                        _SocialPill(
+                          label: 'GitHub',
+                          icon: Icons.code_rounded,
+                          url: profile.socialLinks['github']!,
+                        ),
+                      if ((profile.socialLinks['twitter'] ?? '')
+                          .trim()
+                          .isNotEmpty)
+                        _SocialPill(
+                          label: 'Twitter / X',
+                          icon: Icons.alternate_email_rounded,
+                          url: profile.socialLinks['twitter']!,
+                        ),
                     ],
                   ),
                 ],
@@ -651,6 +806,46 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SocialPill extends StatelessWidget {
+  const _SocialPill({
+    required this.label,
+    required this.icon,
+    required this.url,
+  });
+
+  final String label;
+  final IconData icon;
+  final String url;
+
+  Future<void> _launch(BuildContext context) async {
+    var raw = url.trim();
+    if (!raw.startsWith('http://') && !raw.startsWith('https://')) {
+      raw = 'https://$raw';
+    }
+    final uri = Uri.tryParse(raw);
+    if (uri != null) {
+      try {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (_) {
+        if (context.mounted) {
+          showAppMessage(context, 'Could not open link: $raw');
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ActionChip(
+      avatar: Icon(icon, size: 15, color: theme.colorScheme.primary),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      visualDensity: VisualDensity.compact,
+      onPressed: () => _launch(context),
     );
   }
 }

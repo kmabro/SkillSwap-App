@@ -25,6 +25,8 @@ abstract class UserRepository {
     bool? showEmailOnProfile,
     List<int>? preferredDays,
     List<String>? preferredTimes,
+    Map<String, String>? languages,
+    Map<String, String>? socialLinks,
   });
 
   Future<String> uploadAvatar(String uid, Uint8List bytes, String fileName);
@@ -109,6 +111,8 @@ class FirebaseUserRepository implements UserRepository {
     bool? showEmailOnProfile,
     List<int>? preferredDays,
     List<String>? preferredTimes,
+    Map<String, String>? languages,
+    Map<String, String>? socialLinks,
   }) async {
     final data = <String, dynamic>{};
     if (name != null && name.trim().isNotEmpty) data['name'] = name.trim();
@@ -123,6 +127,8 @@ class FirebaseUserRepository implements UserRepository {
     }
     if (preferredDays != null) data['preferredDays'] = preferredDays;
     if (preferredTimes != null) data['preferredTimes'] = preferredTimes;
+    if (languages != null) data['languages'] = languages;
+    if (socialLinks != null) data['socialLinks'] = socialLinks;
     if (data.isEmpty) return;
     await _db.collection('users').doc(uid).update(data);
   }

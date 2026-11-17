@@ -96,4 +96,13 @@ class JsonParser {
     if (raw is! List) return const [];
     return [for (final v in raw) v.toString()];
   }
+
+  static Map<String, String> stringMapOf(Map<String, dynamic> map, String key) {
+    final raw = map[key];
+    if (raw is! Map) return const {};
+    return {
+      for (final entry in raw.entries)
+        entry.key.toString(): entry.value.toString(),
+    };
+  }
 }
