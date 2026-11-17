@@ -77,6 +77,7 @@ class FirebaseSkillsRepository implements SkillsRepository {
     final nameError = Validators.skillName(skillName);
     if (nameError != null) throw ValidationFailure(nameError);
 
+    final formattedDisplay = Validators.formatSkillDisplayName(skillName);
     final nameUpper = Validators.normalizeSkillName(skillName);
     final skillId = skillDocumentId(nameUpper);
     final skillRef = _db.collection('skills').doc(skillId);
@@ -111,7 +112,7 @@ class FirebaseSkillsRepository implements SkillsRepository {
       if (!skillSnap.exists) {
         tx.set(skillRef, {
           'nameUpper': nameUpper,
-          'nameDisplay': skillName.trim(),
+          'nameDisplay': formattedDisplay,
           'category': category.isEmpty ? 'Other' : category,
           'status': 'active',
           'createdAt': FieldValue.serverTimestamp(),
@@ -122,6 +123,7 @@ class FirebaseSkillsRepository implements SkillsRepository {
         uid: uid,
         skillId: skillId,
         skillNameUpper: nameUpper,
+        skillNameDisplay: formattedDisplay,
         kind: kind,
         level: level,
         category: category.isEmpty ? 'Other' : category,
@@ -157,7 +159,7 @@ class FirebaseSkillsRepository implements SkillsRepository {
         if (wanterUid.isEmpty || wanterUid == uid) continue;
         batch.set(_db.collection('notifications').doc(), {
           'uid': wanterUid,
-          'message': 'A new ${skill.skillNameUpper} teacher just joined '
+          'message': 'A new ${skill.displayLabel} teacher just joined '
               'SkillSwap — check your matches!',
           'notifType': 'new_match',
           'route': '/matches',
@@ -171,7 +173,7 @@ class FirebaseSkillsRepository implements SkillsRepository {
         if (wanterUid.isEmpty || wanterUid == uid) continue;
         PushRelay.send(
           toUid: wanterUid,
-          body: 'A new ${skill.skillNameUpper} teacher just joined '
+          body: 'A new ${skill.displayLabel} teacher just joined '
               'SkillSwap — check your matches!',
           route: '/matches',
         );

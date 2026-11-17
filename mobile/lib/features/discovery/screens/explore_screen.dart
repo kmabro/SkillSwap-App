@@ -676,7 +676,7 @@ class _ExploreUserCard extends ConsumerWidget {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                t.skillNameUpper,
+                                t.displayLabel,
                                 style: const TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w600,
@@ -717,7 +717,7 @@ class _ExploreUserCard extends ConsumerWidget {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              w.skillNameUpper,
+                              w.displayLabel,
                               style: const TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,

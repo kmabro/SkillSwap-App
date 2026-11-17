@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/enums.dart';
+import '../../domain/logic/validators.dart';
 import '../../domain/models/user_profile.dart';
 import '../theme/app_theme.dart';
 
@@ -137,8 +138,9 @@ class SkillChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final display = Validators.formatSkillDisplayName(label);
     final chip = InputChip(
-      label: Text(level == null ? label : '$label · ${level!.label}'),
+      label: Text(level == null ? display : '$display · ${level!.label}'),
       onDeleted: onDeleted,
       onPressed: onTap,
       backgroundColor: Theme.of(context).colorScheme.primaryContainer,

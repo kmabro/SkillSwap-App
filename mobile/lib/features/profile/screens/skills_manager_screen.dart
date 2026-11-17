@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states.dart';
 import '../../../core/widgets/three_d_elements.dart';
 import '../../../domain/enums.dart';
+import '../../../domain/logic/validators.dart';
 import '../../../domain/models/skill.dart';
 import '../../../services/repository_providers.dart';
 
@@ -92,10 +93,10 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
                 TextField(
                   controller: name,
                   autofocus: true,
-                  textCapitalization: TextCapitalization.characters,
+                  textCapitalization: TextCapitalization.words,
                   decoration: InputDecoration(
                     labelText: 'Skill name',
-                    hintText: 'e.g. Python, Flutter, Graphic Design',
+                    hintText: 'e.g. Python, Flutter, Web Development',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -178,9 +179,10 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
     final uid = ref.read(currentUidProvider);
     if (uid == null) return;
     try {
+      final formattedName = Validators.formatSkillDisplayName(name.text.trim());
       await ref.read(skillsRepositoryProvider).addSkill(
             uid: uid,
-            skillName: name.text.trim(),
+            skillName: formattedName.isNotEmpty ? formattedName : name.text.trim(),
             kind: kind,
             level: level,
             category: category,
@@ -198,7 +200,7 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Remove skill?'),
-        content: Text('Remove "${skill.skillNameUpper}" from your '
+        content: Text('Remove "${skill.displayLabel}" from your '
             '${skill.kind == SkillKind.offered ? 'teaching' : 'learning'} list?'),
         actions: [
           TextButton(
@@ -407,7 +409,7 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          skill.skillNameUpper,
+                          skill.displayLabel,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                             fontSize: 15,

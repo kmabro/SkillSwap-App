@@ -1,5 +1,6 @@
 import '../enums.dart';
 import '../json_parser.dart';
+import '../logic/validators.dart';
 
 /// Global skill catalog entry (`skills/{skillId}`). Status "blocked" makes a
 /// skill unusable in matching and new requests (admin moderation).
@@ -24,6 +25,11 @@ class Skill {
 
   bool get isActive => status == 'active';
 
+  String get displayLabel =>
+      (nameDisplay != null && nameDisplay!.trim().isNotEmpty)
+          ? nameDisplay!.trim()
+          : Validators.formatSkillDisplayName(nameUpper);
+
   factory Skill.fromFirestore(String id, Map<String, dynamic> map) {
     return Skill(
       id: id,
@@ -37,7 +43,7 @@ class Skill {
 
   Map<String, dynamic> toFirestore() => {
         'nameUpper': nameUpper,
-        'nameDisplay': nameDisplay ?? nameUpper,
+        'nameDisplay': displayLabel,
         'category': category,
         'status': status,
         'createdAt': createdAt?.toIso8601String(),
@@ -50,6 +56,7 @@ class UserSkill {
     required this.uid,
     required this.skillId,
     required this.skillNameUpper,
+    this.skillNameDisplay,
     required this.kind,
     this.level = SkillLevel.beginner,
     this.category = 'Other',
@@ -58,16 +65,23 @@ class UserSkill {
   final String uid;
   final String skillId;
   final String skillNameUpper;
+  final String? skillNameDisplay;
   final SkillKind kind;
   final SkillLevel level;
   final String category;
 
+  String get displayLabel =>
+      (skillNameDisplay != null && skillNameDisplay!.trim().isNotEmpty)
+          ? skillNameDisplay!.trim()
+          : Validators.formatSkillDisplayName(skillNameUpper);
+
   String get documentId => '${uid}_${skillId}_${kind.value}';
 
-  UserSkill copyWith({SkillLevel? level}) => UserSkill(
+  UserSkill copyWith({SkillLevel? level, String? skillNameDisplay}) => UserSkill(
         uid: uid,
         skillId: skillId,
         skillNameUpper: skillNameUpper,
+        skillNameDisplay: skillNameDisplay ?? this.skillNameDisplay,
         kind: kind,
         level: level ?? this.level,
         category: category,
@@ -79,6 +93,7 @@ class UserSkill {
       uid: JsonParser.str(map, 'uid', parts.isNotEmpty ? parts.first : ''),
       skillId: JsonParser.str(map, 'skillId'),
       skillNameUpper: JsonParser.str(map, 'skillNameUpper').toUpperCase(),
+      skillNameDisplay: JsonParser.strOrNull(map, 'skillNameDisplay'),
       kind: SkillKind.fromValue(JsonParser.str(map, 'kind')),
       level: SkillLevel.fromLabel(JsonParser.strOrNull(map, 'level')),
       category: JsonParser.str(map, 'category', 'Other'),
@@ -89,6 +104,7 @@ class UserSkill {
         'uid': uid,
         'skillId': skillId,
         'skillNameUpper': skillNameUpper,
+        'skillNameDisplay': displayLabel,
         'kind': kind.value,
         'level': level.label,
         'category': category,

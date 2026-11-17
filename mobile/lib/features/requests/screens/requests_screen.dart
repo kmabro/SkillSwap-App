@@ -191,7 +191,7 @@ class _RequestTileState extends ConsumerState<_RequestTile> {
             for (final UserSkill skill in offered)
               ListTile(
                 leading: const Icon(Icons.school_outlined),
-                title: Text(skill.skillNameUpper),
+                title: Text(skill.displayLabel),
                 subtitle: Text('${skill.level.label} · ${skill.category}'),
                 enabled: skill.skillId != widget.request.offeredSkillId,
                 onTap: () {
@@ -199,7 +199,7 @@ class _RequestTileState extends ConsumerState<_RequestTile> {
                   _perform(
                     RequestAction.counterOffer,
                     counterSkillId: skill.skillId,
-                    counterSkillName: skill.skillNameUpper,
+                    counterSkillName: skill.displayLabel,
                   );
                 },
               ),

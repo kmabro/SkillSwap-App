@@ -75,6 +75,24 @@ void main() {
       expect(Validators.normalizeSkillName('  python   scripting '), 'PYTHON SCRIPTING');
     });
 
+    test('formatSkillDisplayName converts mixed/upper/lower cases properly', () {
+      expect(Validators.formatSkillDisplayName('PyThon'), 'Python');
+      expect(Validators.formatSkillDisplayName('python'), 'Python');
+      expect(Validators.formatSkillDisplayName('PYTHON'), 'Python');
+      expect(Validators.formatSkillDisplayName('c++'), 'C++');
+      expect(Validators.formatSkillDisplayName('C++'), 'C++');
+      expect(Validators.formatSkillDisplayName('c#'), 'C#');
+      expect(Validators.formatSkillDisplayName('JAVA'), 'Java');
+      expect(Validators.formatSkillDisplayName('web dev'), 'Web Dev');
+      expect(Validators.formatSkillDisplayName('mobile app development'),
+          'Mobile App Development');
+      expect(Validators.formatSkillDisplayName('ui/ux'), 'UI/UX');
+      expect(Validators.formatSkillDisplayName('UI/UX'), 'UI/UX');
+      expect(Validators.formatSkillDisplayName('react.js'), 'React.js');
+      expect(Validators.formatSkillDisplayName('node.js'), 'Node.js');
+      expect(Validators.formatSkillDisplayName('flutter'), 'Flutter');
+    });
+
     test('accepts valid skill names', () {
       expect(Validators.skillName('Python'), isNull);
       expect(Validators.skillName('C++'), isNull);

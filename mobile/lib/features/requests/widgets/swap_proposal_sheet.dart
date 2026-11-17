@@ -219,7 +219,7 @@ class _SwapProposalSheetDialogState
                   }
                   if (_selectedTheirSkillId == null && offered.isNotEmpty) {
                     _selectedTheirSkillId = offered.first.skillId;
-                    _selectedTheirSkillName = offered.first.skillNameUpper;
+                    _selectedTheirSkillName = offered.first.displayLabel;
                   }
                   return DropdownButtonFormField<String>(
                     initialValue: _selectedTheirSkillId,
@@ -245,7 +245,7 @@ class _SwapProposalSheetDialogState
                         DropdownMenuItem(
                           value: s.skillId,
                           child: Text(
-                            '${s.skillNameUpper} (${s.level.label})',
+                            '${s.displayLabel} (${s.level.label})',
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
@@ -256,7 +256,7 @@ class _SwapProposalSheetDialogState
                         _selectedTheirSkillId = v;
                         _selectedTheirSkillName = offered
                             .firstWhere((s) => s.skillId == v)
-                            .skillNameUpper;
+                            .displayLabel;
                       });
                     },
                   );
@@ -334,7 +334,7 @@ class _SwapProposalSheetDialogState
                   }
                   if (_selectedMySkillId == null && myOffered.isNotEmpty) {
                     _selectedMySkillId = myOffered.first.skillId;
-                    _selectedMySkillName = myOffered.first.skillNameUpper;
+                    _selectedMySkillName = myOffered.first.displayLabel;
                   }
                   return DropdownButtonFormField<String>(
                     initialValue: _selectedMySkillId,
@@ -360,7 +360,7 @@ class _SwapProposalSheetDialogState
                         DropdownMenuItem(
                           value: s.skillId,
                           child: Text(
-                            '${s.skillNameUpper} (${s.level.label})',
+                            '${s.displayLabel} (${s.level.label})',
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
@@ -371,7 +371,7 @@ class _SwapProposalSheetDialogState
                         _selectedMySkillId = v;
                         _selectedMySkillName = myOffered
                             .firstWhere((s) => s.skillId == v)
-                            .skillNameUpper;
+                            .displayLabel;
                       });
                     },
                   );

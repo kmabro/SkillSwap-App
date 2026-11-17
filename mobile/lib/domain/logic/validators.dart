@@ -8,7 +8,90 @@ class Validators {
   static final RegExp _usernameRegExp = RegExp(r'^[a-z0-9_.]{3,30}$');
   static final RegExp _emailRegExp =
       RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
-  static final RegExp _skillNameRegExp = RegExp(r'^[A-Z0-9+#.\-&/() ]+$');
+  static final RegExp _skillNameRegExp =
+      RegExp(r'^[a-zA-Z0-9+#.\-&/() ]+$');
+
+  /// Known tech acronyms and proper names for automatic casing.
+  static final Map<String, String> _techCasingMap = {
+    'c++': 'C++',
+    'c#': 'C#',
+    'c': 'C',
+    'r': 'R',
+    'go': 'Go',
+    'golang': 'Go',
+    'php': 'PHP',
+    'sql': 'SQL',
+    'nosql': 'NoSQL',
+    'mysql': 'MySQL',
+    'postgresql': 'PostgreSQL',
+    'postgres': 'PostgreSQL',
+    'mongodb': 'MongoDB',
+    'html': 'HTML',
+    'css': 'CSS',
+    'html/css': 'HTML/CSS',
+    'html5': 'HTML5',
+    'css3': 'CSS3',
+    'js': 'JavaScript',
+    'javascript': 'JavaScript',
+    'ts': 'TypeScript',
+    'typescript': 'TypeScript',
+    'node': 'Node.js',
+    'node.js': 'Node.js',
+    'nodejs': 'Node.js',
+    'react': 'React',
+    'react.js': 'React.js',
+    'reactjs': 'React.js',
+    'react native': 'React Native',
+    'vue': 'Vue.js',
+    'vue.js': 'Vue.js',
+    'vuejs': 'Vue.js',
+    'angular': 'Angular',
+    'next.js': 'Next.js',
+    'nextjs': 'Next.js',
+    'nuxt': 'Nuxt.js',
+    'svelte': 'Svelte',
+    'flutter': 'Flutter',
+    'dart': 'Dart',
+    'python': 'Python',
+    'java': 'Java',
+    'kotlin': 'Kotlin',
+    'swift': 'Swift',
+    'swiftui': 'SwiftUI',
+    'rust': 'Rust',
+    'graphql': 'GraphQL',
+    'rest api': 'REST API',
+    'api': 'API',
+    'apis': 'APIs',
+    'docker': 'Docker',
+    'kubernetes': 'Kubernetes',
+    'k8s': 'Kubernetes',
+    'devops': 'DevOps',
+    'git': 'Git',
+    'github': 'GitHub',
+    'gitlab': 'GitLab',
+    'figma': 'Figma',
+    'ui/ux': 'UI/UX',
+    'ui': 'UI',
+    'ux': 'UX',
+    'ai': 'AI',
+    'ml': 'ML',
+    'ai/ml': 'AI/ML',
+    'nlp': 'NLP',
+    'seo': 'SEO',
+    'aws': 'AWS',
+    'gcp': 'GCP',
+    'azure': 'Azure',
+    'linux': 'Linux',
+    'ci/cd': 'CI/CD',
+    'oop': 'OOP',
+    'dbms': 'DBMS',
+    'rdbms': 'RDBMS',
+    'ios': 'iOS',
+    'macos': 'macOS',
+    'android': 'Android',
+    '3d': '3D',
+    '2d': '2D',
+  };
 
   /// Trim → lowercase; must match ^[a-z0-9_.]{3,30}$ (no spaces).
   static String? username(String? input) {
@@ -78,6 +161,82 @@ class Validators {
 
   static String normalizeSkillName(String? input) =>
       (input ?? '').trim().toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  /// Automatically formats skill names to proper display casing (e.g. PyThon -> Python,
+  /// c++ -> C++, web dev -> Web Dev, UI/UX -> UI/UX).
+  static String formatSkillDisplayName(String? input) {
+    final clean = (input ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (clean.isEmpty) return '';
+
+    final lower = clean.toLowerCase();
+    if (_techCasingMap.containsKey(lower)) {
+      return _techCasingMap[lower]!;
+    }
+
+    final words = clean.split(' ');
+    final formattedWords = words.map((word) {
+      if (word.isEmpty) return word;
+      final wLower = word.toLowerCase();
+      if (_techCasingMap.containsKey(wLower)) {
+        return _techCasingMap[wLower]!;
+      }
+
+      if (word.contains('/')) {
+        return word
+            .split('/')
+            .map((part) =>
+                _techCasingMap[part.toLowerCase()] ?? _capitalizeWord(part))
+            .join('/');
+      }
+      if (word.contains('&')) {
+        return word
+            .split('&')
+            .map((part) =>
+                _techCasingMap[part.trim().toLowerCase()] ??
+                _capitalizeWord(part.trim()))
+            .join(' & ');
+      }
+
+      const smallWords = {
+        'and',
+        'of',
+        'in',
+        'on',
+        'at',
+        'to',
+        'for',
+        'with',
+        'by'
+      };
+      if (smallWords.contains(wLower) && word != words.first) {
+        return wLower;
+      }
+
+      return _capitalizeWord(word);
+    });
+
+    return formattedWords.join(' ');
+  }
+
+  static String _capitalizeWord(String word) {
+    if (word.isEmpty) return word;
+    final lower = word.toLowerCase();
+    if (_techCasingMap.containsKey(lower)) {
+      return _techCasingMap[lower]!;
+    }
+    if (lower == 'ios') return 'iOS';
+    if (lower == 'macos') return 'macOS';
+
+    // Keep already well-formed short acronyms (e.g. CAD, AWS, SEO)
+    if (word.length >= 2 &&
+        word.length <= 4 &&
+        word == word.toUpperCase() &&
+        !word.contains(RegExp(r'[0-9]'))) {
+      return word;
+    }
+
+    return word[0].toUpperCase() + word.substring(1).toLowerCase();
+  }
 
   static String? message(String? input, {bool attachmentProvided = false}) {
     final value = (input ?? '').trim();

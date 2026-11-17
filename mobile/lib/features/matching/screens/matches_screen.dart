@@ -286,8 +286,8 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
           future: ref.read(aiServiceProvider).icebreaker(
                 myName: me?.name ?? 'Me',
                 theirName: profile.name,
-                iTeach: pair.teachSkill.skillNameUpper,
-                iLearn: pair.receiveSkill.skillNameUpper,
+                iTeach: pair.teachSkill.displayLabel,
+                iLearn: pair.receiveSkill.displayLabel,
               ),
           builder: (context, snap) {
             final message = snap.data;
@@ -539,7 +539,7 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
                                 DropdownMenuItem(
                                   value: s.skillId,
                                   child: Text(
-                                    s.skillNameUpper,
+                                    s.displayLabel,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(fontSize: 12),
                                   ),
@@ -586,7 +586,7 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
                                 DropdownMenuItem(
                                   value: s.skillId,
                                   child: Text(
-                                    s.skillNameUpper,
+                                    s.displayLabel,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(fontSize: 12),
                                   ),
@@ -617,7 +617,7 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
                 children: [
                   Expanded(
                     child: Text(
-                      'You teach: ${_effectivePair.teachSkill.skillNameUpper}',
+                      'You teach: ${_effectivePair.teachSkill.displayLabel}',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -633,7 +633,7 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
                   ),
                   Expanded(
                     child: Text(
-                      'You learn: ${_effectivePair.receiveSkill.skillNameUpper}',
+                      'You learn: ${_effectivePair.receiveSkill.displayLabel}',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -765,7 +765,7 @@ class _SkillColumn extends StatelessWidget {
               children: [
                 for (final s in skills)
                   SkillChip(
-                    label: s.skillNameUpper,
+                    label: s.displayLabel,
                     level: s.level,
                   ),
               ],

@@ -777,7 +777,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     children: [
                       for (final skill in skills)
                         SkillChip(
-                            label: skill.skillNameUpper, level: skill.level),
+                            label: skill.displayLabel, level: skill.level),
                     ],
                   ),
               ],
