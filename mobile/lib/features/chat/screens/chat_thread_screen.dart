@@ -222,45 +222,85 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
         title: other.when(
           loading: () => const Text('Chat'),
           error: (_, __) => const Text('Chat'),
-          data: (user) => InkWell(
-            onTap: () => context.push('/profile/${widget.otherUid}'),
-            borderRadius: BorderRadius.circular(10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                UserAvatar(profile: user, radius: 18),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          data: (user) {
+            final isOnline = user != null &&
+                (user.availabilityStatus.isAvailable ||
+                    (user.lastSeenAt != null &&
+                        DateTime.now()
+                                .difference(user.lastSeenAt!)
+                                .abs()
+                                .inMinutes <
+                            15));
+            return InkWell(
+              onTap: () => context.push('/profile/${widget.otherUid}'),
+              borderRadius: BorderRadius.circular(10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
                     children: [
-                      Text(
-                        user?.username.isNotEmpty == true
-                            ? '@${user!.username}'
-                            : (user?.name ?? 'User'),
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                      ),
-                      if (otherTyping)
-                        Text('typing…',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: Theme.of(context).colorScheme.primary,
-                            ))
-                      else
-                        Text(
-                          Presence.label(user?.lastSeenAt, DateTime.now()),
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11),
+                      UserAvatar(profile: user, radius: 18),
+                      if (isOnline)
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Theme.of(context).colorScheme.surface,
+                                width: 2,
+                              ),
+                            ),
+                          ),
                         ),
                     ],
                   ),
-                ),
-              ],
-            ),
-          ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user?.username.isNotEmpty == true
+                              ? '@${user!.username}'
+                              : (user?.name ?? 'User'),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                        if (otherTyping)
+                          Text('typing…',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.primary,
+                              ))
+                        else
+                          Text(
+                            Presence.label(user?.lastSeenAt, DateTime.now()),
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight:
+                                  isOnline ? FontWeight.w600 : FontWeight.w400,
+                              color: isOnline
+                                  ? const Color(0xFF10B981)
+                                  : null,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ),
       body: Column(
@@ -564,53 +604,189 @@ class _MessageBubble extends ConsumerWidget {
                       message.attachmentUrl!.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     if (message.attachmentType == 'image')
-                      GestureDetector(
-                        onTap: () =>
-                            _openAttachment(context, message.attachmentUrl!, isImage: true),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxHeight: 220),
-                            child: Image.network(
-                              message.attachmentUrl!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) =>
-                                  const Icon(Icons.broken_image_rounded, size: 36),
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      InkWell(
-                        onTap: () =>
-                            _openAttachment(context, message.attachmentUrl!),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: mine ? 0.15 : 0.05),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.attach_file_rounded,
-                                  size: 16,
-                                  color: mine ? Colors.white : AppTheme.primaryColor),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  'Open attachment (${message.attachmentType ?? 'file'})',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: mine ? Colors.white : AppTheme.primaryColor,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 12.5,
-                                  ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          GestureDetector(
+                            onTap: () => _openAttachment(
+                                context, message.attachmentUrl!,
+                                fileName: message.displayFileName,
+                                isImage: true),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxHeight: 220),
+                                child: Image.network(
+                                  message.attachmentUrl!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      const Icon(Icons.broken_image_rounded,
+                                          size: 36),
                                 ),
                               ),
-                            ],
+                            ),
                           ),
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(
+                                  alpha: mine ? 0.20 : 0.06),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.image_outlined,
+                                  size: 15,
+                                  color: mine
+                                      ? Colors.white
+                                      : AppTheme.primaryColor,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    message.displayFileName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: mine
+                                          ? Colors.white
+                                          : (isDark
+                                              ? Colors.white
+                                              : Colors.black87),
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: (mine
+                                            ? Colors.white
+                                            : AppTheme.primaryColor)
+                                        .withValues(alpha: 0.18),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    message.displayFileExtension,
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: mine
+                                          ? Colors.white
+                                          : AppTheme.primaryColor,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                InkWell(
+                                  onTap: () => _downloadFile(
+                                      context,
+                                      message.attachmentUrl!,
+                                      message.displayFileName),
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(3),
+                                    child: Icon(
+                                      Icons.download_rounded,
+                                      size: 17,
+                                      color: mine
+                                          ? Colors.white
+                                          : AppTheme.primaryColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color:
+                              Colors.black.withValues(alpha: mine ? 0.20 : 0.06),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.black
+                                .withValues(alpha: mine ? 0.12 : 0.08),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: (mine
+                                        ? Colors.white
+                                        : AppTheme.primaryColor)
+                                    .withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                _iconForExtension(message.displayFileExtension),
+                                size: 20,
+                                color:
+                                    mine ? Colors.white : AppTheme.primaryColor,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${message.displayFileName} · Open attachment (${message.attachmentType ?? 'file'})',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: mine
+                                          ? Colors.white
+                                          : (isDark
+                                              ? Colors.white
+                                              : Colors.black87),
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Open attachment (${message.attachmentType ?? 'file'})',
+                                    style: TextStyle(
+                                      color: mine
+                                          ? Colors.white70
+                                          : Colors.black54,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              icon: const Icon(Icons.download_rounded, size: 20),
+                              tooltip: 'Download file',
+                              color: mine ? Colors.white : AppTheme.primaryColor,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              onPressed: () => _downloadFile(
+                                  context,
+                                  message.attachmentUrl!,
+                                  message.displayFileName),
+                            ),
+                          ],
                         ),
                       ),
                   ],
@@ -817,14 +993,65 @@ class _MessageBubble extends ConsumerWidget {
     return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
   }
 
-  Future<void> _openAttachment(BuildContext context, String url, {bool isImage = false}) async {
+  Future<void> _downloadFile(
+      BuildContext context, String url, String fileName) async {
+    showAppMessage(context, 'Downloading $fileName…');
+    final uri = Uri.tryParse(url);
+    if (uri != null) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  IconData _iconForExtension(String ext) {
+    switch (ext.toUpperCase()) {
+      case 'PDF':
+        return Icons.picture_as_pdf_rounded;
+      case 'PNG':
+      case 'JPG':
+      case 'JPEG':
+      case 'WEBP':
+      case 'GIF':
+      case 'SVG':
+        return Icons.image_rounded;
+      case 'ZIP':
+      case 'RAR':
+      case '7Z':
+      case 'TAR':
+        return Icons.folder_zip_rounded;
+      case 'MP4':
+      case 'MOV':
+      case 'AVI':
+        return Icons.video_file_rounded;
+      case 'MP3':
+      case 'WAV':
+      case 'AAC':
+        return Icons.audio_file_rounded;
+      case 'DOC':
+      case 'DOCX':
+      case 'TXT':
+        return Icons.description_rounded;
+      case 'DART':
+      case 'JS':
+      case 'TS':
+      case 'PY':
+      case 'HTML':
+      case 'CSS':
+        return Icons.code_rounded;
+      default:
+        return Icons.insert_drive_file_rounded;
+    }
+  }
+
+  Future<void> _openAttachment(BuildContext context, String url,
+      {String? fileName, bool isImage = false}) async {
     if (isImage) {
       unawaited(showDialog<void>(
         context: context,
         builder: (ctx) => Dialog(
           backgroundColor: Colors.black.withValues(alpha: 0.94),
           insetPadding: const EdgeInsets.all(12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: Stack(
             alignment: Alignment.topRight,
             children: [
@@ -845,21 +1072,19 @@ class _MessageBubble extends ConsumerWidget {
                     CircleAvatar(
                       backgroundColor: Colors.black54,
                       child: IconButton(
-                        icon: const Icon(Icons.download_rounded, color: Colors.white),
+                        icon: const Icon(Icons.download_rounded,
+                            color: Colors.white),
                         tooltip: 'Download file',
-                        onPressed: () {
-                          final uri = Uri.tryParse(url);
-                          if (uri != null) {
-                            launchUrl(uri, mode: LaunchMode.externalApplication);
-                          }
-                        },
+                        onPressed: () => _downloadFile(
+                            context, url, fileName ?? 'image.png'),
                       ),
                     ),
                     const SizedBox(width: 8),
                     CircleAvatar(
                       backgroundColor: Colors.black54,
                       child: IconButton(
-                        icon: const Icon(Icons.close_rounded, color: Colors.white),
+                        icon:
+                            const Icon(Icons.close_rounded, color: Colors.white),
                         onPressed: () => Navigator.of(ctx).pop(),
                       ),
                     ),
@@ -872,14 +1097,7 @@ class _MessageBubble extends ConsumerWidget {
       ));
       return;
     }
-    final uri = Uri.tryParse(url);
-    final opened = uri != null &&
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open attachment.')),
-      );
-    }
+    await _downloadFile(context, url, fileName ?? 'attachment.file');
   }
 }
 

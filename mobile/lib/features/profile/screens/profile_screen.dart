@@ -66,13 +66,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
 
     final skills = ref.watch(userSkillsForProvider(uid));
-    final savedUids = ref.watch(savedProfilesProvider).value ?? const <String>{};
+    final savedUids =
+        ref.watch(savedProfilesProvider).value ?? const <String>{};
+    final reviews = ref.watch(userReviewsProvider(uid)).value ?? const [];
+    final double? dynamicRating;
+    if (reviews.isNotEmpty) {
+      final sum = reviews.fold<int>(0, (acc, r) => acc + r.rating);
+      dynamicRating = sum / reviews.length;
+    } else {
+      dynamicRating = profile.averageRating;
+    }
+
     final trust = TrustMetrics.compute(
       receivedTotal: profile.receivedRequestCount,
       acceptedTotal: profile.acceptedRequestCount,
       completedTotal: profile.completedExchanges,
       participationTotal: profile.receivedRequestCount,
-      averageRating: profile.averageRating,
+      averageRating: dynamicRating,
     );
     final completion = ProfileCompletion.percent(
       hasPhoto: profile.hasPhoto,
@@ -134,7 +144,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 28),
         children: [
-          FadeIn(child: ProfileHeader(profile: profile, trust: trust)),
+          FadeIn(
+              child: ProfileHeader(
+            profile: profile,
+            trust: trust,
+            dynamicRating: dynamicRating,
+          )),
           if (isMe) ...[
             const SizedBox(height: 14),
             Padding(
@@ -613,9 +628,37 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
               final displayed =
                   _showAllReviews ? reviews : reviews.take(3).toList();
+              final avgRating = reviews.fold<int>(0, (acc, r) => acc + r.rating) /
+                  reviews.length;
 
               return Column(
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.star_rounded,
+                            color: Color(0xFFF59E0B), size: 20),
+                        const SizedBox(width: 6),
+                        Text(
+                          avgRating.toStringAsFixed(1),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '•  ${reviews.length} ${reviews.length == 1 ? 'review' : 'reviews'}',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.6),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   for (final r in displayed) ...[
                     AppCard(
                       child: Column(

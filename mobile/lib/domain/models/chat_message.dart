@@ -11,6 +11,7 @@ class ChatMessage {
     this.type = MessageType.user,
     this.attachmentUrl,
     this.attachmentType,
+    this.attachmentName,
     this.createdAt,
     this.readAt,
     this.reactions = const {},
@@ -24,6 +25,7 @@ class ChatMessage {
   final MessageType type;
   final String? attachmentUrl;
   final String? attachmentType; // image | video | audio | file
+  final String? attachmentName;
   final DateTime? createdAt;
   final DateTime? readAt;
 
@@ -70,6 +72,36 @@ class ChatMessage {
     return updated;
   }
 
+  /// Human-readable file name with extension.
+  String get displayFileName {
+    if (attachmentName != null && attachmentName!.trim().isNotEmpty) {
+      return attachmentName!.trim();
+    }
+    if (attachmentUrl != null && attachmentUrl!.isNotEmpty) {
+      try {
+        final uri = Uri.tryParse(attachmentUrl!);
+        if (uri != null && uri.pathSegments.isNotEmpty) {
+          final lastSeg = uri.pathSegments.last;
+          if (lastSeg.contains('.')) return lastSeg;
+        }
+      } catch (_) {}
+    }
+    if (attachmentType == 'image') return 'photo.png';
+    if (attachmentType == 'video') return 'video.mp4';
+    if (attachmentType == 'audio') return 'audio.mp3';
+    return 'attachment.file';
+  }
+
+  /// Uppercase extension (e.g. PNG, PDF, JPG, DOCX).
+  String get displayFileExtension {
+    final name = displayFileName;
+    final dot = name.lastIndexOf('.');
+    if (dot != -1 && dot < name.length - 1) {
+      return name.substring(dot + 1).toUpperCase();
+    }
+    return (attachmentType ?? 'FILE').toUpperCase();
+  }
+
   factory ChatMessage.fromFirestore(String id, Map<String, dynamic> map) {
     return ChatMessage(
       id: id,
@@ -81,6 +113,7 @@ class ChatMessage {
           : MessageType.user,
       attachmentUrl: JsonParser.strOrNull(map, 'attachmentUrl'),
       attachmentType: JsonParser.strOrNull(map, 'attachmentType'),
+      attachmentName: JsonParser.strOrNull(map, 'attachmentName'),
       createdAt: JsonParser.dateOrNull(map, 'createdAt'),
       readAt: JsonParser.dateOrNull(map, 'readAt'),
       reactions: _reactionsOf(map),
@@ -111,6 +144,7 @@ class ChatMessage {
         'messageType': type == MessageType.system ? 'system' : 'user',
         'attachmentUrl': attachmentUrl ?? '',
         'attachmentType': attachmentType ?? '',
+        if (attachmentName != null) 'attachmentName': attachmentName,
         'createdAt': createdAt?.toIso8601String(),
         'readAt': readAt?.toIso8601String(),
         'reactions': reactions,

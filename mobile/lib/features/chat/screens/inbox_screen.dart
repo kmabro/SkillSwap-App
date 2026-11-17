@@ -14,6 +14,15 @@ import '../../../services/repository_providers.dart';
 
 enum _ChatFolder { inbox, archived }
 
+final _latestMessageForConversationProvider =
+    StreamProvider.family<ChatMessage?, String>((ref, conversationId) {
+  if (conversationId.isEmpty) return Stream.value(null);
+  return ref
+      .watch(chatRepositoryProvider)
+      .watchMessages(conversationId, limit: 1)
+      .map((msgs) => msgs.isNotEmpty ? msgs.last : null);
+});
+
 class InboxScreen extends ConsumerStatefulWidget {
   const InboxScreen({super.key});
 
@@ -221,21 +230,44 @@ class _ConversationTile extends ConsumerWidget {
         onTap: () => context.push('/chat/$otherUid'),
       ),
       data: (user) {
-        final lastAt = conversation.lastMessageAt;
+        final latestMsg = conversation.lastMessagePreview.isEmpty
+            ? ref
+                .watch(
+                    _latestMessageForConversationProvider(conversation.id))
+                .value
+            : null;
+
+        final lastAt = conversation.lastMessageAt ?? latestMsg?.createdAt;
         final username = user?.username.isNotEmpty == true
             ? '@${user!.username}'
             : (user?.name.isNotEmpty == true ? user!.name : 'User');
 
-        final isOnline = user?.lastSeenAt != null &&
-            DateTime.now().difference(user!.lastSeenAt!).inMinutes < 5;
+        final isOnline = user != null &&
+            (user.availabilityStatus.isAvailable ||
+                (user.lastSeenAt != null &&
+                    DateTime.now().difference(user.lastSeenAt!).abs().inMinutes <
+                        15));
 
-        // Preview text
+        // Preview text with dynamic message fallback
         final String previewText;
         if (conversation.lastMessagePreview.isNotEmpty) {
           if (conversation.lastMessageSenderUid == myUid) {
             previewText = 'Me: ${conversation.lastMessagePreview}';
           } else {
             previewText = conversation.lastMessagePreview;
+          }
+        } else if (latestMsg != null) {
+          final isMine = latestMsg.senderUid == myUid;
+          if (latestMsg.text.isNotEmpty) {
+            previewText = isMine ? 'Me: ${latestMsg.text}' : latestMsg.text;
+          } else if (latestMsg.attachmentUrl != null &&
+              latestMsg.attachmentUrl!.isNotEmpty) {
+            final filePart = latestMsg.attachmentType == 'image'
+                ? '📷 Photo'
+                : '📎 ${latestMsg.displayFileName}';
+            previewText = isMine ? 'Me: $filePart' : filePart;
+          } else {
+            previewText = 'Tap to start chatting';
           }
         } else {
           previewText = 'Tap to start chatting';
@@ -269,10 +301,11 @@ class _ConversationTile extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
                 child: Row(
                   children: [
-                    // Avatar with online status; tapping avatar opens profile
+                    // Avatar with Fiverr-style green online badge
                     GestureDetector(
                       onTap: () => context.push('/profile/$otherUid'),
                       child: Stack(
+                        clipBehavior: Clip.none,
                         children: [
                           UserAvatar(profile: user, radius: 24),
                           if (isOnline)
@@ -280,15 +313,23 @@ class _ConversationTile extends ConsumerWidget {
                               bottom: 0,
                               right: 0,
                               child: Container(
-                                width: 12,
-                                height: 12,
+                                width: 14,
+                                height: 14,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF10B981),
+                                  color: const Color(0xFF10B981), // Fiverr green dot
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: theme.colorScheme.surface,
-                                    width: 2,
+                                    width: 2.5,
                                   ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF10B981)
+                                          .withValues(alpha: 0.45),
+                                      blurRadius: 4,
+                                      spreadRadius: 1,
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -347,20 +388,21 @@ class _ConversationTile extends ConsumerWidget {
                               ),
                               if (unread > 0) ...[
                                 const SizedBox(width: 8),
+                                // WhatsApp-style solid green unread indicator dot
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                  alignment: Alignment.center,
-                                  decoration: const BoxDecoration(
-                                    gradient: AppGradients.brand,
-                                    borderRadius: BorderRadius.all(Radius.circular(999)),
-                                  ),
-                                  child: Text(
-                                    unread > 9 ? '9+' : '$unread',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                                  width: 12,
+                                  height: 12,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF25D366), // WhatsApp vibrant green
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF25D366)
+                                            .withValues(alpha: 0.5),
+                                        blurRadius: 4,
+                                        spreadRadius: 1,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],

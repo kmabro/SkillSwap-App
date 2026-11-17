@@ -15,14 +15,17 @@ class ProfileHeader extends StatelessWidget {
     super.key,
     required this.profile,
     required this.trust,
+    this.dynamicRating,
   });
 
   final UserProfile profile;
   final TrustMetrics trust;
+  final double? dynamicRating;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final effectiveRating = dynamicRating ?? profile.averageRating;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -43,7 +46,9 @@ class ProfileHeader extends StatelessWidget {
               AvailabilityBadge(status: profile.availabilityStatus),
               const SizedBox(height: 16),
               _StatStrip(
-                rating: profile.averageRating?.toStringAsFixed(1) ?? '—',
+                rating: effectiveRating != null
+                    ? effectiveRating.toStringAsFixed(1)
+                    : '—',
                 exchanges: '${profile.completedExchanges}',
                 responseRate: trust.responseRate == null
                     ? '—'

@@ -246,9 +246,23 @@ class FirebaseChatRepository implements ChatRepository {
     final convRef = _db.collection('conversations').doc(conversationId);
     final msgRef = convRef.collection('messages').doc();
     final trimmed = (text ?? '').trim();
-    final preview = trimmed.isEmpty
-        ? '📎 Attachment'
-        : (trimmed.length > 80 ? '${trimmed.substring(0, 80)}…' : trimmed);
+    final String preview;
+    if (trimmed.isNotEmpty) {
+      if (attachmentUrl != null) {
+        preview = '$trimmed (📎 ${attachmentName ?? 'Attachment'})';
+      } else {
+        preview =
+            trimmed.length > 80 ? '${trimmed.substring(0, 80)}…' : trimmed;
+      }
+    } else if (attachmentUrl != null) {
+      if (attachmentType == 'image') {
+        preview = '📷 ${attachmentName ?? 'Photo'}';
+      } else {
+        preview = '📎 ${attachmentName ?? 'File'}';
+      }
+    } else {
+      preview = 'Tap to start chatting';
+    }
 
     final message = ChatMessage(
       id: msgRef.id,
@@ -257,6 +271,7 @@ class FirebaseChatRepository implements ChatRepository {
       text: trimmed,
       attachmentUrl: attachmentUrl,
       attachmentType: attachmentType,
+      attachmentName: attachmentName,
       createdAt: DateTime.now(),
     );
 
