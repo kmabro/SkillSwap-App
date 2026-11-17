@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/floating_orb.dart';
 import '../../../core/widgets/three_d_elements.dart';
-import '../../../core/widgets/ui_kit.dart';
 import '../../../core/widgets/user_widgets.dart';
 import '../../../domain/logic/trust_metrics.dart';
 import '../../../domain/models/user_profile.dart';
@@ -42,42 +41,6 @@ class ProfileHeader extends StatelessWidget {
               Text('@${profile.username}', style: theme.textTheme.bodyMedium),
               const SizedBox(height: 8),
               AvailabilityBadge(status: profile.availabilityStatus),
-              if (_hasBadges) ...[
-                const SizedBox(height: 12),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    if (trust.isTrustedUser)
-                      StatusPill(
-                        label: 'Trusted User',
-                        icon: Icons.verified_rounded,
-                        color: _onTint(AppTints.success, theme),
-                      ),
-                    if (trust.isTopExchanger)
-                      StatusPill(
-                        label: 'Top Exchanger',
-                        icon: Icons.emoji_events_rounded,
-                        color: _onTint(AppTints.warning, theme),
-                      ),
-                    if (profile.receivedRequestCount >= 3)
-                      StatusPill(
-                        label: 'Active',
-                        icon: Icons.bolt_rounded,
-                        color: _onTint(AppTints.info, theme),
-                      ),
-                    if (profile.averageRating != null &&
-                        profile.averageRating! >= 4.5 &&
-                        profile.ratingCount >= 3)
-                      StatusPill(
-                        label: 'Top Rated',
-                        icon: Icons.star_rounded,
-                        color: _onTint(AppTints.brand, theme),
-                      ),
-                  ],
-                ),
-              ],
               const SizedBox(height: 16),
               _StatStrip(
                 rating: profile.averageRating?.toStringAsFixed(1) ?? '—',
@@ -90,18 +53,6 @@ class ProfileHeader extends StatelessWidget {
       ],
     );
   }
-
-  bool get _hasBadges =>
-      trust.isTrustedUser ||
-      trust.isTopExchanger ||
-      profile.receivedRequestCount >= 3 ||
-      (profile.averageRating != null &&
-          profile.averageRating! >= 4.5 &&
-          profile.ratingCount >= 3);
-
-  /// Status pills want the readable on-container color, not the pure accent.
-  Color _onTint(AppTint Function(Brightness) tint, ThemeData theme) =>
-      tint(theme.brightness).onContainer;
 }
 
 /// Gradient cover with decorative light blooms; [avatar] is centered on its

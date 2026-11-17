@@ -40,6 +40,7 @@ void main() {
           activeRequestsProvider.overrideWith((ref) => Stream.value(const [])),
           incomingRequestsProvider.overrideWith((ref) => Stream.value(const [])),
           outgoingRequestsProvider.overrideWith((ref) => Stream.value(const [])),
+          completedRequestsProvider.overrideWith((ref) => Stream.value(const [])),
           settingsProvider.overrideWith((ref) => Stream.value(PlatformSettings.defaults)),
         ],
         child: const MaterialApp(home: InboxScreen()),
@@ -67,6 +68,7 @@ void main() {
           messagesProvider.overrideWith((ref, _) => Stream.value(const [])),
           threadConversationProvider.overrideWith((ref, _) => Stream.value(null)),
           activeRequestsProvider.overrideWith((ref) => Stream.value(const [])),
+          completedRequestsProvider.overrideWith((ref) => Stream.value(const [])),
           settingsProvider.overrideWith((ref) => Stream.value(PlatformSettings.defaults)),
         ],
         child: const MaterialApp(

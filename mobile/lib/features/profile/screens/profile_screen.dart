@@ -14,7 +14,6 @@ import '../../../core/widgets/states.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../../core/widgets/user_widgets.dart';
 import '../../../domain/enums.dart';
-import '../../../domain/logic/achievements.dart';
 import '../../../domain/logic/trust_metrics.dart';
 import '../../../domain/models/skill.dart';
 import '../../../domain/models/user_profile.dart';
@@ -79,8 +78,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       offeredSkillCount: profile.offeredCount,
       wantedSkillCount: profile.wantedCount,
     );
-    final achievements = Achievements.evaluate(
-        profile: profile, completionPercent: completion);
 
     return Scaffold(
       appBar: AppBar(
@@ -158,7 +155,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           const SizedBox(height: 20),
           FadeIn(
             delay: const Duration(milliseconds: 100),
-            child: _achievementsSection(context, achievements),
+            child: _reviewsSection(context, uid),
           ),
           const SizedBox(height: 20),
           FadeIn(
@@ -320,81 +317,119 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _achievementsSection(
-      BuildContext context, List<AchievementInfo> achievements) {
+  Widget _reviewsSection(BuildContext context, String uid) {
+    final reviewsAsync = ref.watch(userReviewsProvider(uid));
     final theme = Theme.of(context);
-    final unlockedCount = achievements.where((a) => a.unlocked).length;
-    final fraction =
-        achievements.isEmpty ? 0.0 : unlockedCount / achievements.length;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(
-          icon: Icons.emoji_events_outlined,
-          title: 'Achievements',
-          subtitle: '$unlockedCount of '
-              '${achievements.length} unlocked',
+        const SectionHeader(
+          icon: Icons.star_rate_rounded,
+          title: 'Reviews & Feedback',
+          subtitle: 'From completed skill exchanges',
         ),
         Padding(
           padding: AppSpacing.page,
-          child: AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: fraction,
-                    minHeight: 6,
-                    backgroundColor:
-                        theme.colorScheme.primary.withValues(alpha: 0.12),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 7,
-                  runSpacing: 7,
-                  children: [
-                    for (final info in achievements.where((a) => a.unlocked))
-                      Tooltip(
-                        message: info.description,
-                        child: Chip(
-                          avatar: Icon(
-                            _achievementIcon(info.icon),
-                            size: 17,
-                            color: theme.colorScheme.primary,
+          child: reviewsAsync.when(
+            loading: () => const SkeletonCardList(itemCount: 1),
+            error: (e, _) => ErrorView(error: e),
+            data: (reviews) {
+              if (reviews.isEmpty) {
+                return AppCard(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.rate_review_outlined,
+                            size: 36,
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
                           ),
-                          label: Text(info.title),
-                          visualDensity: VisualDensity.compact,
-                          side: BorderSide(
-                              color: theme.colorScheme.primary
-                                  .withValues(alpha: 0.25)),
-                        ),
-                      ),
-                    for (final info in achievements.where((a) => !a.unlocked))
-                      Tooltip(
-                        message: info.description,
-                        child: Chip(
-                          avatar: Icon(
-                            Icons.lock_outline,
-                            size: 14,
-                            color: theme.colorScheme.onSurface
-                                .withValues(alpha: 0.4),
-                          ),
-                          label: Text(
-                            info.title,
-                            style: TextStyle(
-                              color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.5),
+                          const SizedBox(height: 8),
+                          Text(
+                            'No reviews yet',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          visualDensity: VisualDensity.compact,
-                        ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Reviews will appear here after completed exchanges.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ],
                       ),
+                    ),
+                  ),
+                );
+              }
+
+              return Column(
+                children: [
+                  for (final r in reviews) ...[
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              UserAvatar(name: r.fromUserName ?? 'Member', radius: 18),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      r.fromUserName ?? 'Member',
+                                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                                    ),
+                                    if (r.createdAt != null)
+                                      Text(
+                                        DateFormat('MMM d, yyyy').format(r.createdAt!),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (int s = 1; s <= 5; s++)
+                                    Icon(
+                                      s <= r.rating ? Icons.star_rounded : Icons.star_border_rounded,
+                                      size: 16,
+                                      color: s <= r.rating ? const Color(0xFFF59E0B) : Colors.grey.shade400,
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          if (r.feedback.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              r.feedback,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                   ],
-                ),
-              ],
-            ),
+                ],
+              );
+            },
           ),
         ),
       ],
@@ -549,17 +584,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  /// Maps the domain's semantic icon keys to Material icons, keeping
-  /// achievements.dart free of Flutter imports.
-  IconData _achievementIcon(AchievementIcon icon) => switch (icon) {
-        AchievementIcon.swapHoriz => Icons.swap_horiz,
-        AchievementIcon.emojiEvents => Icons.emoji_events,
-        AchievementIcon.category => Icons.category,
-        AchievementIcon.autoAwesome => Icons.auto_awesome,
-        AchievementIcon.star => Icons.star,
-        AchievementIcon.groups => Icons.groups,
-      };
-
   /// Web user_profile "Recent Exchanges" parity: the last finished
   /// exchanges with the final skill pair and partner. Only on the own
   /// profile — security rules keep other users' requests private.
@@ -567,8 +591,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final theme = Theme.of(context);
     final incoming = ref.watch(incomingRequestsProvider).value ?? const [];
     final outgoing = ref.watch(outgoingRequestsProvider).value ?? const [];
+    final completed = ref.watch(completedRequestsProvider).value ?? const [];
     final myUid = ref.watch(currentUidProvider);
-    final recent = [...incoming, ...outgoing]
+    final recent = [...incoming, ...outgoing, ...completed]
         .where((r) =>
             r.status == RequestStatus.completed ||
             r.status == RequestStatus.terminated)

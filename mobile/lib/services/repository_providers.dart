@@ -298,6 +298,18 @@ final activeRequestsProvider = StreamProvider<List<ExchangeRequest>>((ref) {
   return ref.watch(requestsRepositoryProvider).watchActive(uid);
 });
 
+final completedRequestsProvider = StreamProvider<List<ExchangeRequest>>((ref) {
+  final uid = ref.watch(currentUidProvider);
+  if (uid == null) return Stream.value(const []);
+  return ref.watch(requestsRepositoryProvider).watchCompleted(uid);
+});
+
+final userReviewsProvider =
+    StreamProvider.family<List<Review>, String>((ref, uid) {
+  if (uid.isEmpty) return Stream.value(const <Review>[]);
+  return ref.watch(reviewsRepositoryProvider).watchReviewsForUser(uid);
+});
+
 /// Fires the auto-terminate sweep when the app resumes (web parity).
 final autoTerminateSweepProvider = FutureProvider<void>((ref) async {
   final uid = ref.watch(currentUidProvider);

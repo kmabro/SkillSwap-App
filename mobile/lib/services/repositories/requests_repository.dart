@@ -16,6 +16,7 @@ abstract class RequestsRepository {
   Stream<List<ExchangeRequest>> watchIncoming(String uid);
   Stream<List<ExchangeRequest>> watchOutgoing(String uid);
   Stream<List<ExchangeRequest>> watchActive(String uid);
+  Stream<List<ExchangeRequest>> watchCompleted(String uid);
   Future<ExchangeRequest?> getRequest(String requestId);
 
   Future<ExchangeRequest> sendRequest({
@@ -118,6 +119,25 @@ class FirebaseRequestsRepository implements RequestsRepository {
         .collection('exchangeRequests')
         .where('receiverUid', isEqualTo: uid)
         .where('status', whereIn: _activeStatuses)
+        .orderBy('updatedAt', descending: true)
+        .snapshots()
+        .map(_mapList);
+    return _mergeLatestSorted(asSender, asReceiver);
+  }
+
+  @override
+  Stream<List<ExchangeRequest>> watchCompleted(String uid) {
+    final asSender = _db
+        .collection('exchangeRequests')
+        .where('senderUid', isEqualTo: uid)
+        .where('status', isEqualTo: 'completed')
+        .orderBy('updatedAt', descending: true)
+        .snapshots()
+        .map(_mapList);
+    final asReceiver = _db
+        .collection('exchangeRequests')
+        .where('receiverUid', isEqualTo: uid)
+        .where('status', isEqualTo: 'completed')
         .orderBy('updatedAt', descending: true)
         .snapshots()
         .map(_mapList);

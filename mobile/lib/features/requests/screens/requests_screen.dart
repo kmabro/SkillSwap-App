@@ -27,22 +27,33 @@ class RequestsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final myUid = ref.watch(currentUidProvider);
     return DefaultTabController(
-      length: 3,
-      initialIndex: initialTabIndex.clamp(0, 2),
+      length: 4,
+      initialIndex: initialTabIndex.clamp(0, 3),
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Requests'),
+          title: const Text('Exchanges'),
           bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
             tabs: [
+              Tab(text: 'Active'),
               Tab(text: 'Incoming'),
               Tab(text: 'Outgoing'),
-              Tab(text: 'Active'),
+              Tab(text: 'Completed'),
             ],
           ),
         ),
         body: MeshAtmosphere(
           child: TabBarView(
             children: [
+              _RequestList(
+                provider: activeRequestsProvider,
+                myUid: myUid ?? '',
+                emptyIcon: Icons.swap_horiz_rounded,
+                emptyTitle: 'No active exchanges',
+                emptyMessage:
+                    'Accepted exchanges show up here. You can hold video meetings and track shared notes.',
+              ),
               _RequestList(
                 provider: incomingRequestsProvider,
                 myUid: myUid ?? '',
@@ -56,14 +67,15 @@ class RequestsScreen extends ConsumerWidget {
                 myUid: myUid ?? '',
                 emptyIcon: Icons.outbound_outlined,
                 emptyTitle: 'No outgoing requests',
-                emptyMessage: 'Send a request from a match card or a profile.',
+                emptyMessage: 'Send a request from a match card, explore, or a profile.',
               ),
               _RequestList(
-                provider: activeRequestsProvider,
+                provider: completedRequestsProvider,
                 myUid: myUid ?? '',
-                emptyIcon: Icons.swap_horiz,
-                emptyTitle: 'No active exchanges',
-                emptyMessage: 'Accepted exchanges show up here until completed.',
+                emptyIcon: Icons.task_alt_rounded,
+                emptyTitle: 'No completed exchanges yet',
+                emptyMessage:
+                    'When you finish learning and teaching skills with peers, your swap history appears here.',
               ),
             ],
           ),
@@ -313,7 +325,30 @@ class _RequestTileState extends ConsumerState<_RequestTile> {
       buttons.add(
         TextButton(
           style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-          onPressed: () => _perform(RequestAction.markComplete),
+          onPressed: () async {
+            final confirm = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('Finish exchange?'),
+                content: const Text(
+                  'Exchanges can span weeks or months with multiple sessions. Only finish when both of you have completed your full learning journey.\n\nAre you sure you want to finish this exchange?',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Keep Active'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Yes, Finish'),
+                  ),
+                ],
+              ),
+            );
+            if (confirm == true) {
+              await _perform(RequestAction.markComplete);
+            }
+          },
           child: const Text('Finish', style: TextStyle(fontSize: 12.5)),
         ),
       );
@@ -361,8 +396,33 @@ class _RequestTileState extends ConsumerState<_RequestTile> {
                 context.push('/requests/${widget.request.id}/rate'),
             icon: const Icon(Icons.star_rounded, size: 16),
             label: const Text(
-              'Rate Swap',
+              'Leave Review',
               style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+            ),
+          ),
+        );
+      } else {
+        buttons.add(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.amber.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.star_rounded, size: 16, color: Color(0xFFD97706)),
+                SizedBox(width: 4),
+                Text(
+                  'Rated',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFD97706),
+                  ),
+                ),
+              ],
             ),
           ),
         );

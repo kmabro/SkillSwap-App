@@ -205,8 +205,10 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
 
     // Read from the live streams so the detail reacts to updates.
     final allRequests = [
+      ...(ref.watch(activeRequestsProvider).value ?? const []),
       ...(ref.watch(incomingRequestsProvider).value ?? const []),
       ...(ref.watch(outgoingRequestsProvider).value ?? const []),
+      ...(ref.watch(completedRequestsProvider).value ?? const []),
     ];
     ExchangeRequest? request;
     for (final r in allRequests) {
@@ -365,9 +367,9 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                         child: const Text('Not done yet'),
                       ),
                     ],
-                    // ---- Session.
+                    // ---- Session: recurring meetings throughout the exchange.
                     if (request.status.isAcceptedLike &&
-                        request.sessionCompletedAt == null) ...[
+                        request.status != RequestStatus.completed) ...[
                       PressableScale(
                         onTap: () =>
                             context.push('/sessions/${request.id}/enter'),
