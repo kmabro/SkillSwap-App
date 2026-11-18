@@ -719,7 +719,7 @@ class _MatchesBanner extends StatelessWidget {
       icon: Icons.auto_awesome,
       title: 'Find your matches',
       subtitle: 'Discover people who want what you teach and offer what you need',
-      onTap: () => context.push('/matches'),
+      onTap: () => context.go('/explore?tab=matches'),
       showVisual: true,
     );
   }

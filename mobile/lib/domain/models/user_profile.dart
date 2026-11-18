@@ -77,6 +77,12 @@ class UserProfile {
   double? get averageRating =>
       ratingCount == 0 ? null : double.parse((ratingSum / ratingCount).toStringAsFixed(2));
 
+  /// Strict real-time online presence: true only if lastSeenAt is within 5 minutes.
+  bool get isOnline {
+    if (lastSeenAt == null) return false;
+    return DateTime.now().difference(lastSeenAt!).abs().inMinutes < 5;
+  }
+
   bool get isAdmin => role == 'admin' || role == 'super_admin';
 
   bool get hasPhoto => photoUrl != null && photoUrl!.isNotEmpty;

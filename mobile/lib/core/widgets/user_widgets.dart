@@ -7,7 +7,14 @@ import '../../domain/models/user_profile.dart';
 import '../theme/app_theme.dart';
 
 class UserAvatar extends StatelessWidget {
-  const UserAvatar({super.key, this.profile, this.url, this.name, this.radius = 24});
+  const UserAvatar({
+    super.key,
+    this.profile,
+    this.url,
+    this.name,
+    this.radius = 24,
+    this.showOnlineDot = false,
+  });
 
   final UserProfile? profile;
   final String? url;
@@ -16,6 +23,7 @@ class UserAvatar extends StatelessWidget {
   /// (e.g. request cards, which only carry display names).
   final String? name;
   final double radius;
+  final bool showOnlineDot;
 
   @override
   Widget build(BuildContext context) {
@@ -32,13 +40,50 @@ class UserAvatar extends StatelessWidget {
         ),
       ),
     );
-    if (photo == null || photo.isEmpty) return fallback;
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-      foregroundImage: CachedNetworkImageProvider(photo),
-      onForegroundImageError: (_, __) {},
-      child: _initials().isEmpty ? null : Text(_initials()),
+    final avatar = (photo == null || photo.isEmpty)
+        ? fallback
+        : CircleAvatar(
+            radius: radius,
+            backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+            foregroundImage: CachedNetworkImageProvider(photo),
+            onForegroundImageError: (_, __) {},
+            child: _initials().isEmpty ? null : Text(_initials()),
+          );
+
+    final isOnline = showOnlineDot && (profile?.isOnline ?? false);
+    if (!isOnline) return avatar;
+
+    final dotSize = (radius * 0.55).clamp(10.0, 18.0);
+    final borderWidth = (radius * 0.1).clamp(1.5, 2.5);
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        avatar,
+        Positioned(
+          bottom: 0,
+          right: 0,
+          child: Container(
+            width: dotSize,
+            height: dotSize,
+            decoration: BoxDecoration(
+              color: const Color(0xFF22C55E),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Theme.of(context).colorScheme.surface,
+                width: borderWidth,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF22C55E).withValues(alpha: 0.35),
+                  blurRadius: 4,
+                  spreadRadius: 0.5,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -56,11 +101,18 @@ class UserAvatar extends StatelessWidget {
 /// [UserAvatar] framed in a brand-gradient ring with a soft halo — for hero
 /// moments (profile header) where the avatar is the focal point of the page.
 class GlowAvatar extends StatelessWidget {
-  const GlowAvatar({super.key, this.profile, this.url, this.radius = 52});
+  const GlowAvatar({
+    super.key,
+    this.profile,
+    this.url,
+    this.radius = 52,
+    this.showOnlineDot = false,
+  });
 
   final UserProfile? profile;
   final String? url;
   final double radius;
+  final bool showOnlineDot;
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +136,12 @@ class GlowAvatar extends StatelessWidget {
           shape: BoxShape.circle,
           color: dark ? AppTheme.darkSurface : Colors.white,
         ),
-        child: UserAvatar(profile: profile, url: url, radius: radius),
+        child: UserAvatar(
+          profile: profile,
+          url: url,
+          radius: radius,
+          showOnlineDot: showOnlineDot,
+        ),
       ),
     );
   }

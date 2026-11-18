@@ -29,7 +29,7 @@ class ProfileHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _Cover(avatar: GlowAvatar(profile: profile, radius: 40)),
+        _Cover(avatar: GlowAvatar(profile: profile, radius: 40, showOnlineDot: true)),
         const SizedBox(height: 50),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
@@ -43,7 +43,44 @@ class ProfileHeader extends StatelessWidget {
               const SizedBox(height: 2),
               Text('@${profile.username}', style: theme.textTheme.bodyMedium),
               const SizedBox(height: 8),
-              AvailabilityBadge(status: profile.availabilityStatus),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AvailabilityBadge(status: profile.availabilityStatus),
+                  if (profile.isOnline) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF22C55E).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF22C55E),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          const Text(
+                            'Active now',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF16A34A),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
               const SizedBox(height: 16),
               _StatStrip(
                 rating: effectiveRating != null

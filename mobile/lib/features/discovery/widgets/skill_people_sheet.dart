@@ -262,7 +262,7 @@ class _SkillPeopleSheetDialogState extends State<_SkillPeopleSheetDialog> {
                                   Navigator.pop(context);
                                   context.push('/users/${p.uid}');
                                 },
-                                child: UserAvatar(profile: p, radius: 21),
+                                child: UserAvatar(profile: p, radius: 21, showOnlineDot: true),
                               ),
                               const SizedBox(width: 10),
                               Expanded(

@@ -214,7 +214,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(routes: [
             GoRoute(
               path: '/explore',
-              pageBuilder: (context, state) => _fadePage(const ExploreScreen()),
+              pageBuilder: (context, state) {
+                final tabParam = state.uri.queryParameters['tab'];
+                final initialTab = tabParam == 'matches'
+                    ? 0
+                    : tabParam == 'skills'
+                        ? 1
+                        : tabParam == 'community'
+                            ? 2
+                            : int.tryParse(tabParam ?? '');
+                return _fadePage(ExploreScreen(initialTab: initialTab));
+              },
             ),
           ]),
           StatefulShellBranch(routes: [
