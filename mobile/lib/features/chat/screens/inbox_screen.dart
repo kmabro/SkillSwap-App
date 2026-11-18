@@ -242,11 +242,8 @@ class _ConversationTile extends ConsumerWidget {
             ? '@${user!.username}'
             : (user?.name.isNotEmpty == true ? user!.name : 'User');
 
-        final isOnline = user != null &&
-            (user.availabilityStatus.isAvailable ||
-                (user.lastSeenAt != null &&
-                    DateTime.now().difference(user.lastSeenAt!).abs().inMinutes <
-                        15));
+        final isOnline = user?.lastSeenAt != null &&
+            DateTime.now().difference(user!.lastSeenAt!).abs().inMinutes < 5;
 
         // Preview text with dynamic message fallback
         final String previewText;

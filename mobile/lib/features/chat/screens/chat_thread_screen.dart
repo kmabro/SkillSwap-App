@@ -223,14 +223,8 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
           loading: () => const Text('Chat'),
           error: (_, __) => const Text('Chat'),
           data: (user) {
-            final isOnline = user != null &&
-                (user.availabilityStatus.isAvailable ||
-                    (user.lastSeenAt != null &&
-                        DateTime.now()
-                                .difference(user.lastSeenAt!)
-                                .abs()
-                                .inMinutes <
-                            15));
+            final isOnline = user?.lastSeenAt != null &&
+                DateTime.now().difference(user!.lastSeenAt!).abs().inMinutes < 5;
             return InkWell(
               onTap: () => context.push('/profile/${widget.otherUid}'),
               borderRadius: BorderRadius.circular(10),
@@ -386,8 +380,11 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                   controller: _scrollController,
                   reverse: false,
                   addAutomaticKeepAlives: false,
-                  itemCount: list.length,
+                  itemCount: list.length + (otherTyping ? 1 : 0),
                   itemBuilder: (context, i) {
+                    if (i == list.length) {
+                      return const _TypingBubble();
+                    }
                     final message = list[i];
                     final showDivider = i == 0 ||
                         !_isSameDay(message.createdAt, list[i - 1].createdAt);
@@ -664,28 +661,6 @@ class _MessageBubble extends ConsumerWidget {
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 5, vertical: 1.5),
-                                  decoration: BoxDecoration(
-                                    color: (mine
-                                            ? Colors.white
-                                            : AppTheme.primaryColor)
-                                        .withValues(alpha: 0.18),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    message.displayFileExtension,
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: mine
-                                          ? Colors.white
-                                          : AppTheme.primaryColor,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
                                 InkWell(
                                   onTap: () => _downloadFile(
                                       context,
@@ -696,7 +671,7 @@ class _MessageBubble extends ConsumerWidget {
                                     padding: const EdgeInsets.all(3),
                                     child: Icon(
                                       Icons.download_rounded,
-                                      size: 17,
+                                      size: 18,
                                       color: mine
                                           ? Colors.white
                                           : AppTheme.primaryColor,
@@ -791,13 +766,30 @@ class _MessageBubble extends ConsumerWidget {
                       ),
                   ],
                   const SizedBox(height: 3),
-                  Text(
-                    _time(message.createdAt),
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w500,
-                      color: mine ? Colors.white70 : (isDark ? Colors.white54 : Colors.black45),
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _time(message.createdAt),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                          color: mine
+                              ? Colors.white70
+                              : (isDark ? Colors.white54 : Colors.black45),
+                        ),
+                      ),
+                      if (mine) ...[
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.done_all_rounded,
+                          size: 14.5,
+                          color: message.isRead
+                              ? const Color(0xFF34B7F1) // WhatsApp blue ticks
+                              : Colors.white60,        // Grey sent ticks
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ),
@@ -1220,3 +1212,82 @@ final threadConversationProvider = StreamProvider.autoDispose
       .watch(chatRepositoryProvider)
       .watchConversation(conversationId);
 });
+
+class _TypingBubble extends StatefulWidget {
+  const _TypingBubble();
+
+  @override
+  State<_TypingBubble> createState() => _TypingBubbleState();
+}
+
+class _TypingBubbleState extends State<_TypingBubble>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animController;
+
+  @override
+  void initState() {
+    super.initState();
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF232530) : const Color(0xFFF1F3F5),
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(16),
+            topRight: Radius.circular(16),
+            bottomRight: Radius.circular(16),
+            bottomLeft: Radius.circular(4),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: AnimatedBuilder(
+          animation: _animController,
+          builder: (context, _) {
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: List.generate(3, (index) {
+                final offset = (index * 0.2);
+                final t = (_animController.value - offset) % 1.0;
+                final bounce = (t < 0.5 ? t * 2 : (1 - t) * 2);
+                return Container(
+                  margin: EdgeInsets.only(right: index < 2 ? 4 : 0),
+                  width: 6.5,
+                  height: 6.5,
+                  transform: Matrix4.translationValues(0, -bounce * 4, 0),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor
+                        .withValues(alpha: 0.35 + (bounce * 0.65)),
+                    shape: BoxShape.circle,
+                  ),
+                );
+              }),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

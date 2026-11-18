@@ -32,13 +32,13 @@ void main() {
       await tester.pumpWidget(const MaterialApp(
         home: Scaffold(body: SkillChip(label: 'PYTHON')),
       ));
-      expect(find.text('PYTHON'), findsOneWidget);
+      expect(find.text('Python'), findsOneWidget);
 
       await tester.pumpWidget(const MaterialApp(
         home: Scaffold(
             body: SkillChip(label: 'DART', level: SkillLevel.expert)),
       ));
-      expect(find.text('DART · Expert'), findsOneWidget);
+      expect(find.text('Dart · Expert'), findsOneWidget);
     });
   });
 
