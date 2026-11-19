@@ -8,14 +8,12 @@ import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptics.dart';
 import '../../../core/widgets/branded_loader.dart';
-import '../../../core/widgets/fade_in.dart';
 import '../../../core/widgets/floating_orb.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../../../core/widgets/three_d_elements.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../../core/widgets/user_widgets.dart';
 import '../../../domain/enums.dart';
-import '../../../domain/logic/trust_metrics.dart';
 import '../../../domain/models/exchange_request.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../../services/popular_categories_service.dart';
@@ -37,7 +35,7 @@ class HomeScreen extends ConsumerWidget {
     final outgoing = ref.watch(outgoingRequestsProvider).value ?? const [];
     final allRequests = [...incoming, ...outgoing];
 
-    if (me == null) {
+    if (me == null || me.name.trim().isEmpty) {
       return const Scaffold(body: _HomeBootGate());
     }
 
@@ -58,80 +56,47 @@ class HomeScreen extends ConsumerWidget {
             children: [
               _HeroHeader(me: me, unreadNotifications: unreadNotifications),
               const SizedBox(height: 14),
-              FadeIn(
-                delay: const Duration(milliseconds: 90),
-                child: _QuickStats(incoming: incoming, me: me),
-              ),
+              _QuickStats(incoming: incoming, me: me),
               const SizedBox(height: 10),
-              FadeIn(
-                delay: const Duration(milliseconds: 110),
-                child: _HomeProfileCompletionCard(profile: me),
-              ),
-              const SizedBox(height: 10),
-              FadeIn(
-                delay: const Duration(milliseconds: 130),
-                child: _StreakPill(requests: allRequests),
-              ),
+              _StreakPill(requests: allRequests),
               const SizedBox(height: 12),
               // AI Matchmaker: always featured on Home to guide users into Explore Matches
-              const FadeIn(
-                delay: Duration(milliseconds: 160),
-                child: _MatchesBanner(),
-              ),
+              const _MatchesBanner(),
               const SizedBox(height: 14),
-              const FadeIn(
-                delay: Duration(milliseconds: 200),
-                child: _DashActions(),
-              ),
+              const _DashActions(),
               if (allRequests.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                FadeIn(
-                  delay: const Duration(milliseconds: 240),
-                  child:
-                      WeeklySummaryCard(requests: allRequests, myUid: me.uid),
+                WeeklySummaryCard(requests: allRequests, myUid: me.uid),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: RecentFeedbackCard(myUid: me.uid),
                 ),
-                FadeIn(
-                  delay: const Duration(milliseconds: 280),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: RecentFeedbackCard(myUid: me.uid),
-                  ),
-                ),
-                FadeIn(
-                  delay: const Duration(milliseconds: 320),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: RecentActivityCard(
-                      requests: allRequests,
-                      myUid: me.uid,
-                      onOpen: (r) => context.push('/requests/${r.id}'),
-                    ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: RecentActivityCard(
+                    requests: allRequests,
+                    myUid: me.uid,
+                    onOpen: (r) => context.push('/requests/${r.id}'),
                   ),
                 ),
               ],
               const SizedBox(height: 16),
-              FadeIn(
-                delay: const Duration(milliseconds: 360),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SectionHeader(
-                      title: 'Popular categories',
-                      subtitle: 'Explore skills by discipline',
-                      icon: Icons.category_rounded,
-                      actionLabel: 'See all',
-                      onAction: () => context.go('/explore?tab=skills'),
-                    ),
-                    const SizedBox(height: 4),
-                    const _InfiniteCategoryMarquee(),
-                  ],
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SectionHeader(
+                    title: 'Popular categories',
+                    subtitle: 'Explore skills by discipline',
+                    icon: Icons.category_rounded,
+                    actionLabel: 'See all',
+                    onAction: () => context.go('/explore?tab=skills'),
+                  ),
+                  const SizedBox(height: 4),
+                  const _InfiniteCategoryMarquee(),
+                ],
               ),
               const SizedBox(height: 18),
-              const FadeIn(
-                delay: Duration(milliseconds: 400),
-                child: _CommunityPillarsSection(),
-              ),
+              const _CommunityPillarsSection(),
             ],
           ),
         ),
@@ -367,34 +332,29 @@ class _HeroHeader extends ConsumerWidget {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: 1),
-                          duration: const Duration(milliseconds: 500),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, t, child) => Opacity(
-                            opacity: t,
-                            child: Transform.translate(
-                              offset: Offset(8 * (1 - t), 0),
-                              child: child,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '$dayGreeting,',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white.withValues(alpha: 0.78),
+                              ),
                             ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('$dayGreeting,',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.white
-                                          .withValues(alpha: 0.78))),
-                              Text(me.name.split(' ').first,
-                                  style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w800,
-                                      height: 1.15,
-                                      color: Colors.white)),
-                            ],
-                          ),
+                            Text(
+                              me.name.trim().isNotEmpty
+                                  ? me.name.trim().split(' ').first
+                                  : 'there',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                height: 1.15,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       _HeaderAction(
@@ -435,16 +395,36 @@ class _HeroHeader extends ConsumerWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              NeonPulseDot(
-                                size: 7,
-                                color: switch (me.availabilityStatus) {
-                                  AvailabilityStatus.available =>
-                                    AppTheme.onBrandSuccess,
-                                  AvailabilityStatus.busy =>
-                                    AppTheme.onBrandWarning,
-                                  AvailabilityStatus.unavailable =>
-                                    Colors.white60,
-                                },
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: switch (me.availabilityStatus) {
+                                    AvailabilityStatus.available =>
+                                      AppTheme.onBrandSuccess,
+                                    AvailabilityStatus.busy =>
+                                      AppTheme.onBrandWarning,
+                                    AvailabilityStatus.unavailable =>
+                                      Colors.white60,
+                                  },
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: switch (me.availabilityStatus) {
+                                        AvailabilityStatus.available =>
+                                          AppTheme.onBrandSuccess
+                                              .withValues(alpha: 0.60),
+                                        AvailabilityStatus.busy =>
+                                          AppTheme.onBrandWarning
+                                              .withValues(alpha: 0.60),
+                                        AvailabilityStatus.unavailable =>
+                                          Colors.transparent,
+                                      },
+                                      blurRadius: 4,
+                                      spreadRadius: 0.5,
+                                    ),
+                                  ],
+                                ),
                               ),
                               const SizedBox(width: 7),
                               Text(me.availabilityStatus.label,
@@ -667,10 +647,12 @@ class _StatCard extends StatelessWidget {
               elevation: 4,
             ),
             const SizedBox(height: 8),
-            CountUpNumber(
-              value: value,
-              decimals: decimals,
-              fallback: fallback ?? '—',
+            Text(
+              value == null
+                  ? (fallback ?? '—')
+                  : (decimals == 0
+                      ? value!.round().toString()
+                      : value!.toStringAsFixed(decimals)),
               style: const TextStyle(
                 fontSize: 19,
                 height: 1.05,
@@ -1233,141 +1215,6 @@ class _InfiniteCategoryMarqueeState
   }
 }
 
-// ────────────────────────────────────────────────── profile completion ──
-
-class _HomeProfileCompletionCard extends StatelessWidget {
-  const _HomeProfileCompletionCard({required this.profile});
-
-  final UserProfile profile;
-
-  @override
-  Widget build(BuildContext context) {
-    final completion = ProfileCompletion.percent(
-      hasPhoto: profile.hasPhoto,
-      hasBio: profile.bio.trim().isNotEmpty,
-      hasLocation: profile.location.trim().isNotEmpty,
-      offeredSkillCount: profile.offeredCount,
-      wantedSkillCount: profile.wantedCount,
-      hasLanguages: profile.languages.isNotEmpty,
-      hasSessionPreferences: profile.preferredDays.isNotEmpty ||
-          profile.preferredTimes.isNotEmpty,
-    );
-
-    if (completion >= 100) return const SizedBox.shrink();
-
-    // Suggest the next easiest missing step
-    final String nextTip;
-    final String nextRoute;
-    if (!profile.hasPhoto) {
-      nextTip = 'Add a profile photo (+20%)';
-      nextRoute = '/profile/edit';
-    } else if (profile.bio.trim().isEmpty) {
-      nextTip = 'Write a short bio (+20%)';
-      nextRoute = '/profile/edit';
-    } else if (profile.offeredCount == 0) {
-      nextTip = 'Add a skill you can teach (+15%)';
-      nextRoute = '/profile/skills';
-    } else if (profile.wantedCount == 0) {
-      nextTip = 'Add a skill you want to learn (+15%)';
-      nextRoute = '/profile/skills';
-    } else if (profile.location.trim().isEmpty) {
-      nextTip = 'Add your location (+10%)';
-      nextRoute = '/profile/edit';
-    } else if (profile.languages.isEmpty) {
-      nextTip = 'Add languages you speak (+10%)';
-      nextRoute = '/profile/edit';
-    } else {
-      nextTip = 'Set your session schedule preferences (+10%)';
-      nextRoute = '/profile/edit';
-    }
-
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: BentoCard(
-        onTap: () => context.push(nextRoute),
-        padding: const EdgeInsets.all(14),
-        radius: 18,
-        accentGlow: AppTheme.primaryColor,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Profile completion',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
-                    ),
-                  ),
-                ),
-                Text(
-                  '$completion%',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.primaryColor,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: completion / 100,
-                minHeight: 6,
-                backgroundColor: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : AppTheme.primaryColor.withValues(alpha: 0.10),
-                valueColor:
-                    const AlwaysStoppedAnimation<Color>(AppTheme.primaryColor),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(Icons.bolt_rounded, size: 14, color: Colors.amber[700]),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    nextTip,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color:
-                          theme.colorScheme.onSurface.withValues(alpha: 0.65),
-                    ),
-                  ),
-                ),
-                const Text(
-                  'Complete',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.primaryColor,
-                  ),
-                ),
-                const SizedBox(width: 2),
-                const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 11,
-                  color: AppTheme.primaryColor,
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ────────────────────────────────────────── community pillars & cta ──
 
 class _CommunityPillarsSection extends StatelessWidget {
@@ -1394,7 +1241,8 @@ class _CommunityPillarsSection extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.20 : 0.08),
+              color: AppTheme.primaryColor
+                  .withValues(alpha: isDark ? 0.20 : 0.08),
               blurRadius: 24,
               offset: const Offset(0, 8),
             ),
@@ -1408,36 +1256,6 @@ class _CommunityPillarsSection extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryColor.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.auto_awesome_rounded,
-                                size: 12, color: AppTheme.primaryColor),
-                            SizedBox(width: 4),
-                            Text(
-                              'HOW IT WORKS',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.6,
-                                color: AppTheme.primaryColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
                   const Text(
                     'Why SkillSwap?',
                     style: TextStyle(
@@ -1446,13 +1264,13 @@ class _CommunityPillarsSection extends StatelessWidget {
                       letterSpacing: -0.3,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     'Direct, fair knowledge exchange without barriers.',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 12.5,
                       color: theme.colorScheme.onSurface
-                          .withValues(alpha: isDark ? 0.65 : 0.60),
+                          .withValues(alpha: isDark ? 0.70 : 0.65),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -1502,16 +1320,16 @@ class _CommunityPillarsSection extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Start Swapping Today',
+                          'Start Swapping Skills Today',
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
                         ),
-                        SizedBox(height: 1),
+                        SizedBox(height: 2),
                         Text(
-                          'Turn your skills into opportunities.',
+                          'Join the community and turn your skills into opportunities.',
                           style: TextStyle(
                             fontSize: 11,
                             color: Colors.white70,
@@ -1539,10 +1357,10 @@ class _CommunityPillarsSection extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Explore',
+                          'Explore Community',
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            fontSize: 12,
+                            fontSize: 11.5,
                           ),
                         ),
                         SizedBox(width: 4),
