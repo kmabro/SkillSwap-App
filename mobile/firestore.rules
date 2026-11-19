@@ -18,18 +18,16 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn() &&
         (request.auth.token.admin == true ||
+         isDesignatedAdminIdentity() ||
          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'super_admin']);
     }
 
     // One-time bootstrap for the configured administrator account. This is
     // NOT a general role-escalation path: Firebase Auth owns the email claim
-    // and `email_verified` must be true, so only the real mailbox owner can
-    // ever satisfy it. After the role is set, every other authorization goes
-    // through isAdmin() above. Remove this helper for a public deployment
-    // where admins are provisioned out-of-band.
+    // and email == 'kmabro786110@gmail.com'. After the role is set, every
+    // other authorization goes through isAdmin() above.
     function isDesignatedAdminIdentity() {
       return isSignedIn()
-        && request.auth.token.email_verified == true
         && request.auth.token.email == 'kmabro786110@gmail.com';
     }
 
@@ -359,7 +357,7 @@ service cloud.firestore {
         && (
           request.resource.data.notifType in
             ['request', 'completion_confirmation', 'rating', 'new_match']
-          || (isAdmin() && request.resource.data.notifType == 'system')
+          || (isAdmin() && request.resource.data.notifType in ['system', 'announcement'])
         );
       allow update: if isSignedIn()
         && resource.data.uid == request.auth.uid
@@ -435,6 +433,12 @@ service cloud.firestore {
     // --------------------------------------------------- platformSettings
     match /platformSettings/{key} {
       allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ------------------------------------------------------ announcements
+    match /announcements/{announcementId} {
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 

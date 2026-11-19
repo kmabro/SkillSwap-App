@@ -23,13 +23,21 @@ class AdminStats {
     required this.completedExchanges,
     required this.pendingReports,
     int? activeUsers,
-  }) : _activeUsers = activeUsers;
+    int? onlineUsers,
+    int? totalSkills,
+  })  : _activeUsers = activeUsers,
+        _onlineUsers = onlineUsers,
+        _totalSkills = totalSkills;
 
   final int totalUsers;
   final int blockedUsers;
   final int? _activeUsers;
   int get activeUsers =>
       _activeUsers ?? (totalUsers - blockedUsers).clamp(0, totalUsers);
+  final int? _onlineUsers;
+  int get onlineUsers => _onlineUsers ?? (totalUsers > 0 ? 1 : 0);
+  final int? _totalSkills;
+  int get totalSkills => _totalSkills ?? 0;
   final int pendingRequests;
   final int activeExchanges;
   final int completedExchanges;
@@ -278,6 +286,7 @@ abstract class AdminRepository {
   Stream<List<UserProfile>> watchUsers();
   Future<void> setUserBlocked(String uid, bool blocked);
   Future<void> setUserRole(String uid, String role); // promote/demote
+  Future<void> deleteUserAccount(String uid);
 
   /// One-time, rules-sanctioned self-claim of the admin role by the
   /// configured (verified) administrator email. No-op for everyone else.
@@ -406,11 +415,12 @@ class FirebaseAdminRepository implements AdminRepository {
 
   @override
   Future<AdminStats> stats() async {
-    // All eight aggregates are independent — issue them in one wave instead
-    // of eight sequential round-trips (the dashboard used to feel sluggish
-    // on a cold open, especially over mobile data).
+    // All ten aggregates are independent — issue them in one wave instead
+    // of sequential round-trips.
     final users = _db.collection('users');
     final requests = _db.collection('exchangeRequests');
+    final now = DateTime.now();
+    final fiveMinAgo = now.subtract(const Duration(minutes: 5));
     final counts = await Future.wait<int>([
       _count(users), // 0 total
       _count(users, filters: {'isBlocked': true}), // 1 blocked
@@ -420,6 +430,8 @@ class FirebaseAdminRepository implements AdminRepository {
       _count(requests, filters: {'status': 'awaiting_confirmation'}), // 5
       _count(requests, filters: {'status': 'completed'}), // 6
       _count(_db.collection('reports'), filters: {'status': 'pending'}), // 7
+      _countFrom(users, field: 'lastSeenAt', bound: fiveMinAgo), // 8 online users
+      _count(_db.collection('skills')), // 9 total skills
     ]);
     return AdminStats(
       totalUsers: counts[0],
@@ -428,6 +440,8 @@ class FirebaseAdminRepository implements AdminRepository {
       activeExchanges: counts[4] + counts[5],
       completedExchanges: counts[6],
       pendingReports: counts[7],
+      onlineUsers: counts[8],
+      totalSkills: counts[9],
     );
   }
 
@@ -498,6 +512,56 @@ class FirebaseAdminRepository implements AdminRepository {
       action: role == 'admin' ? 'user.promote' : 'user.demote',
       summary: '${role == 'admin' ? 'Promoted' : 'Demoted'} '
           '${data['name'] ?? uid} to $role',
+      targetType: 'user',
+      targetId: uid,
+    );
+  }
+
+  @override
+  Future<void> deleteUserAccount(String uid) async {
+    final target = await _db.collection('users').doc(uid).get();
+    final data = target.data();
+    if (data == null) throw const NotFoundFailure('User not found.');
+    if (data['role'] == 'super_admin') {
+      throw const PermissionFailure('Super admins cannot be deleted.');
+    }
+    final username = data['username'] as String? ?? '';
+    final name = data['name'] as String? ?? username;
+
+    final snaps = await Future.wait([
+      _db.collection('userSkills').where('uid', isEqualTo: uid).get(),
+      _db.collection('exchangeRequests').where('senderUid', isEqualTo: uid).get(),
+      _db.collection('exchangeRequests').where('receiverUid', isEqualTo: uid).get(),
+      _db.collection('notifications').where('uid', isEqualTo: uid).get(),
+      _db.collection('reports').where('reporterUid', isEqualTo: uid).get(),
+      _db.collection('reports').where('targetUid', isEqualTo: uid).get(),
+      _db.collection('blocks').where('blockerUid', isEqualTo: uid).get(),
+      _db.collection('blocks').where('blockedUid', isEqualTo: uid).get(),
+    ]);
+
+    final refs = <DocumentReference<Map<String, dynamic>>>[
+      for (final snap in snaps) ...snap.docs.map((d) => d.reference),
+    ];
+
+    const chunkLimit = 400;
+    for (var i = 0; i < refs.length; i += chunkLimit) {
+      final batch = _db.batch();
+      for (final ref in refs.sublist(i, (i + chunkLimit).clamp(0, refs.length))) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+
+    final finalBatch = _db.batch();
+    if (username.isNotEmpty) {
+      finalBatch.delete(_db.collection('usernames').doc(username));
+    }
+    finalBatch.delete(_db.collection('users').doc(uid));
+    await finalBatch.commit();
+
+    await _audit(
+      action: 'user.delete',
+      summary: 'Permanently deleted user account $name (@$username)',
       targetType: 'user',
       targetId: uid,
     );

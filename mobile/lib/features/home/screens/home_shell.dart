@@ -13,7 +13,7 @@ import '../../../domain/enums.dart';
 import '../../../services/firebase/firebase_providers.dart';
 import '../../../services/offline/offline_sync_host.dart';
 import '../../../services/repository_providers.dart';
-
+/*  */
 /// Bottom-navigation shell: Home, Explore, Requests, Messages, Profile —
 /// with live unread badges on Requests (incoming pending) and Messages.
 ///

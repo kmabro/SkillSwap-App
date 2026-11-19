@@ -68,6 +68,49 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     }
   }
 
+  Future<void> _deleteUser(UserProfile user) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.delete_forever_rounded, color: Colors.red),
+            SizedBox(width: 8),
+            Text('Delete Account?'),
+          ],
+        ),
+        content: Text(
+          'Permanently delete user @${user.username} (${user.name})?\n\n'
+          'This action is irreversible and immediately wipes their profile, '
+          'listed skills, exchange requests, and claims.',
+          style: const TextStyle(fontSize: 13.5, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Delete Permanently'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ref.read(adminRepositoryProvider).deleteUserAccount(user.uid);
+      ref.invalidate(adminUsersProvider);
+      ref.invalidate(adminStatsProvider);
+      if (mounted) {
+        showAppMessage(context, 'User @${user.username} deleted permanently.');
+      }
+    } catch (e) {
+      if (mounted) showAppError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(meProvider).value;
@@ -263,6 +306,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                         _roleToggle(user, 'admin');
                                       case 'demote' when isSuper:
                                         _roleToggle(user, 'user');
+                                      case 'delete':
+                                        _deleteUser(user);
                                     }
                                   },
                                   itemBuilder: (context) => [
@@ -308,6 +353,24 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                                 size: 18, color: Colors.grey),
                                             SizedBox(width: 10),
                                             Text('Demote to user'),
+                                          ],
+                                        ),
+                                      ),
+                                    if (user.role != 'super_admin')
+                                      const PopupMenuItem(
+                                        value: 'delete',
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.delete_forever_rounded,
+                                                size: 18, color: Colors.red),
+                                            SizedBox(width: 10),
+                                            Text(
+                                              'Delete account',
+                                              style: TextStyle(
+                                                color: Colors.red,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
                                           ],
                                         ),
                                       ),

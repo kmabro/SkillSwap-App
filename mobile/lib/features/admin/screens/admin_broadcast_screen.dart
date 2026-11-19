@@ -91,6 +91,7 @@ class _AdminBroadcastScreenState extends ConsumerState<AdminBroadcastScreen> {
         title: title.isEmpty ? null : title,
       );
       if (mounted) {
+        ref.invalidate(adminAnnouncementsProvider);
         showAppMessage(
           context,
           'Announcement broadcast successfully to $count users!',
@@ -127,6 +128,11 @@ class _AdminBroadcastScreenState extends ConsumerState<AdminBroadcastScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Broadcast Announcement'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          tooltip: '',
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
       ),
       body: MeshAtmosphere(
         child: ListView(

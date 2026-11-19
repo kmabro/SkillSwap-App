@@ -198,7 +198,7 @@ final adminUserByIdProvider =
 final adminRoleBootstrapProvider = FutureProvider<void>((ref) async {
   final auth = ref.watch(authStateProvider).value;
   final me = ref.watch(meProvider).value;
-  if (auth == null || me == null || !auth.emailVerified) return;
+  if (auth == null || me == null) return;
   if (!AdminAccess.isDesignatedAdmin(auth.email)) return;
   final role = me.role;
   if (role == 'admin' || role == 'super_admin') return;

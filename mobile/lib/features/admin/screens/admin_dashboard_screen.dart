@@ -100,9 +100,9 @@ class AdminDashboardScreen extends ConsumerWidget {
                       primary: const Color(0xFF7C3AED),
                     ),
                     _Stat(
-                      icon: Icons.person_pin_circle_rounded,
-                      label: 'Active Users',
-                      value: s.activeUsers,
+                      icon: Icons.sensors_rounded,
+                      label: 'Online Now',
+                      value: s.onlineUsers,
                       primary: const Color(0xFF059669),
                     ),
                     _Stat(
@@ -118,10 +118,10 @@ class AdminDashboardScreen extends ConsumerWidget {
                       primary: const Color(0xFF2563EB),
                     ),
                     _Stat(
-                      icon: Icons.hourglass_top_rounded,
-                      label: 'Pending Requests',
-                      value: s.pendingRequests,
-                      primary: const Color(0xFF9333EA),
+                      icon: Icons.school_rounded,
+                      label: 'Total Skills',
+                      value: s.totalSkills,
+                      primary: const Color(0xFF4F46E5),
                     ),
                     _Stat(
                       icon: Icons.flag_rounded,
@@ -131,11 +131,6 @@ class AdminDashboardScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 14),
-              FadeIn(
-                delay: const Duration(milliseconds: 60),
-                child: _PlatformStatusCard(pendingReports: s.pendingReports),
               ),
               const SizedBox(height: 18),
               const Text(
@@ -303,118 +298,6 @@ class AdminDashboardScreen extends ConsumerWidget {
                   ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PlatformStatusCard extends StatelessWidget {
-  const _PlatformStatusCard({required this.pendingReports});
-
-  final int pendingReports;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasIssues = pendingReports > 0;
-    final statusColor = hasIssues ? const Color(0xFFEA580C) : const Color(0xFF059669);
-
-    return InkWell(
-      onTap: () {
-        if (hasIssues) {
-          context.push('/admin/reports');
-        } else {
-          context.push('/admin/alerts');
-        }
-      },
-      borderRadius: BorderRadius.circular(16),
-      child: BentoCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        radius: 16,
-        accentGlow: statusColor,
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: statusColor.withValues(alpha: 0.28),
-                  width: 1,
-                ),
-              ),
-              child: Icon(
-                hasIssues
-                    ? Icons.warning_amber_rounded
-                    : Icons.check_circle_rounded,
-                size: 20,
-                color: statusColor,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        hasIssues ? 'Action Needed' : 'Platform Status',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: statusColor.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          hasIssues ? '$pendingReports REPORT${pendingReports == 1 ? '' : 'S'}' : 'OPERATIONAL',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.4,
-                            color: statusColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    hasIssues
-                        ? '$pendingReports user report${pendingReports == 1 ? '' : 's'} awaiting moderation'
-                        : 'All systems live and operational. 0 reports pending.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.6),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 13,
-              color: statusColor,
-            ),
-          ],
         ),
       ),
     );
