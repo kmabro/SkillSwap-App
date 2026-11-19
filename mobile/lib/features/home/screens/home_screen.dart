@@ -15,15 +15,12 @@ import '../../../core/widgets/three_d_elements.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../../core/widgets/user_widgets.dart';
 import '../../../domain/enums.dart';
-import '../../../domain/logic/matching_engine.dart';
 import '../../../domain/logic/trust_metrics.dart';
 import '../../../domain/logic/user_ranking.dart';
 import '../../../domain/models/exchange_request.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../../services/repository_providers.dart';
-import '../../profile/widgets/saved_people.dart';
 import '../widgets/dashboard_extras.dart';
-import '../widgets/home_suggestions.dart';
 
 /// Home — the app's front door. A gradient hero header (greeting, avatar,
 /// availability, profile strength) flows into quick stats, a matches CTA
@@ -39,8 +36,6 @@ class HomeScreen extends ConsumerWidget {
     final incoming = ref.watch(incomingRequestsProvider).value ?? const [];
     final outgoing = ref.watch(outgoingRequestsProvider).value ?? const [];
     final allRequests = [...incoming, ...outgoing];
-    final suggestions =
-        ref.watch(homeSuggestionsProvider).value ?? const <MatchResult>[];
 
     if (me == null) {
       return const Scaffold(body: _HomeBootGate());
@@ -54,7 +49,6 @@ class HomeScreen extends ConsumerWidget {
             ref.invalidate(incomingRequestsProvider);
             ref.invalidate(outgoingRequestsProvider);
             ref.invalidate(topUsersProvider);
-            ref.invalidate(homeSuggestionsProvider);
           },
           child: ListView(
             padding: const EdgeInsets.only(bottom: 24),
@@ -77,49 +71,42 @@ class HomeScreen extends ConsumerWidget {
                 child: _StreakPill(requests: allRequests),
               ),
               const SizedBox(height: 12),
-              // Spotlight Match: show suggested matches if available, else show the Matchmaker CTA
-              if (suggestions.isNotEmpty) ...[
-                const FadeIn(
-                  delay: Duration(milliseconds: 160),
-                  child: HomeMatchSuggestions(),
-                ),
-              ] else ...[
-                const FadeIn(
-                  delay: Duration(milliseconds: 160),
-                  child: _MatchesBanner(),
-                ),
-              ],
-              const SizedBox(height: 16),
+              // AI Matchmaker: always featured on Home to guide users into Explore Matches
+              const FadeIn(
+                delay: Duration(milliseconds: 160),
+                child: _MatchesBanner(),
+              ),
+              const SizedBox(height: 14),
               const FadeIn(
                 delay: Duration(milliseconds: 200),
                 child: _DashActions(),
               ),
-              const SizedBox(height: 16),
-              FadeIn(
-                delay: const Duration(milliseconds: 240),
-                child:
-                    WeeklySummaryCard(requests: allRequests, myUid: me.uid),
-              ),
-              // Feedback / activity render nothing when empty — they carry
-              // their own top spacing so collapsed sections leave no gaps.
-              FadeIn(
-                delay: const Duration(milliseconds: 280),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: RecentFeedbackCard(myUid: me.uid),
+              if (allRequests.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                FadeIn(
+                  delay: const Duration(milliseconds: 240),
+                  child:
+                      WeeklySummaryCard(requests: allRequests, myUid: me.uid),
                 ),
-              ),
-              FadeIn(
-                delay: const Duration(milliseconds: 320),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: RecentActivityCard(
-                    requests: allRequests,
-                    myUid: me.uid,
-                    onOpen: (r) => context.push('/requests/${r.id}'),
+                FadeIn(
+                  delay: const Duration(milliseconds: 280),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: RecentFeedbackCard(myUid: me.uid),
                   ),
                 ),
-              ),
+                FadeIn(
+                  delay: const Duration(milliseconds: 320),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: RecentActivityCard(
+                      requests: allRequests,
+                      myUid: me.uid,
+                      onOpen: (r) => context.push('/requests/${r.id}'),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               FadeIn(
                 delay: const Duration(milliseconds: 360),
@@ -140,12 +127,7 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: 18),
               const FadeIn(
                 delay: Duration(milliseconds: 400),
-                child: _WhySkillSwapSection(),
-              ),
-              const SizedBox(height: 16),
-              const FadeIn(
-                delay: Duration(milliseconds: 440),
-                child: _StartSwappingBanner(),
+                child: _CommunityPillarsSection(),
               ),
             ],
           ),
@@ -916,121 +898,73 @@ class _HomeCta extends StatelessWidget {
 
 // ─────────────────────────────────────────────────────── quick actions ──
 
-/// My skills / Saved peers — twin modern Bento action buttons with 3D icons.
-class _DashActions extends ConsumerWidget {
+/// My skills — dedicated modern action card with 3D icon and clear CTA.
+class _DashActions extends StatelessWidget {
   const _DashActions();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        children: [
-          Expanded(
-            child: BentoCard(
-              onTap: () => context.push('/profile/skills'),
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-              radius: 18,
-              accentGlow: AppTheme.primaryColor,
-              child: Row(
+      child: BentoCard(
+        onTap: () => context.push('/profile/skills'),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        radius: 20,
+        accentGlow: AppTheme.primaryColor,
+        child: Row(
+          children: [
+            const ThreeDIconPlate(
+              icon: Icons.school_rounded,
+              size: 38,
+              primaryColor: AppTheme.primaryColor,
+              secondaryColor: AppTheme.secondaryColor,
+              elevation: 3,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const ThreeDIconPlate(
-                    icon: Icons.school_rounded,
-                    size: 34,
-                    primaryColor: AppTheme.primaryColor,
-                    secondaryColor: AppTheme.secondaryColor,
-                    elevation: 3,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'My skills',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          'Manage & swap',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.onSurface
-                                .withValues(alpha: isDark ? 0.60 : 0.50),
-                          ),
-                        ),
-                      ],
+                  const Text(
+                    'My skills',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
                     ),
                   ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Manage what you teach and want to learn',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface
+                          .withValues(alpha: isDark ? 0.65 : 0.55),
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: BentoCard(
-              onTap: () => showSavedPeopleSheet(context, ref),
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-              radius: 18,
-              accentGlow: AppTheme.primaryColor,
-              child: Row(
-                children: [
-                  const ThreeDIconPlate(
-                    icon: Icons.bookmark_rounded,
-                    size: 34,
-                    primaryColor: Color(0xFF8B5CF6),
-                    secondaryColor: Color(0xFFC084FC),
-                    elevation: 3,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Saved peers',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          'Quick bookmarks',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.onSurface
-                                .withValues(alpha: isDark ? 0.60 : 0.50),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
-                  ),
-                ],
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : AppTheme.primaryColor.withValues(alpha: 0.08),
+              ),
+              child: const Icon(
+                Icons.arrow_forward_rounded,
+                size: 15,
+                color: AppTheme.primaryColor,
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1087,9 +1021,15 @@ class _TopUsers extends ConsumerWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(AppRadii.card),
-                  border: Border.all(color: theme.colorScheme.outlineVariant),
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppTheme.darkSurface.withValues(alpha: 0.85)
+                      : Colors.white.withValues(alpha: 0.95),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white.withValues(alpha: 0.12)
+                        : Colors.white.withValues(alpha: 0.85),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -1103,7 +1043,7 @@ class _TopUsers extends ConsumerWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Explore community leaderboard',
+                        'Be the first to rank on the leaderboard!',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -1175,13 +1115,36 @@ class _TopUserCard extends StatelessWidget {
         ),
     };
 
-    return BentoCard(
+    return PressableScale(
       onTap: () => context.push('/users/${user.uid}'),
-      padding: const EdgeInsets.all(12),
-      radius: 20,
-      accentGlow: rank <= 3 ? rankShadowColor : null,
-      child: SizedBox(
-        width: 140,
+      child: Container(
+        width: 144,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isDark
+              ? AppTheme.darkSurface.withValues(alpha: 0.90)
+              : Colors.white.withValues(alpha: 0.95),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.12)
+                : Colors.white.withValues(alpha: 0.85),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+            if (rank <= 3)
+              BoxShadow(
+                color: rankShadowColor.withValues(alpha: isDark ? 0.25 : 0.15),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+          ],
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1201,14 +1164,14 @@ class _TopUserCard extends StatelessWidget {
                     boxShadow: rank <= 3
                         ? [
                             BoxShadow(
-                              color: rankShadowColor.withValues(alpha: 0.45),
-                              blurRadius: 8,
+                              color: rankShadowColor.withValues(alpha: 0.40),
+                              blurRadius: 6,
                               offset: const Offset(0, 2),
                             ),
                           ]
                         : null,
                   ),
-                  child: UserAvatar(profile: user, radius: 19),
+                  child: UserAvatar(profile: user, radius: 18),
                 ),
                 const Spacer(),
                 Container(
@@ -1237,7 +1200,9 @@ class _TopUserCard extends StatelessWidget {
                       fontSize: 9.5,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 0.3,
-                      color: rank <= 3 ? Colors.black87 : (isDark ? Colors.white : Colors.black87),
+                      color: rank <= 3
+                          ? Colors.black87
+                          : (isDark ? Colors.white : Colors.black87),
                     ),
                   ),
                 ),
@@ -1266,7 +1231,8 @@ class _TopUserCard extends StatelessWidget {
             const Spacer(),
             Row(
               children: [
-                const Icon(Icons.star_rounded, size: 14, color: AppTheme.warningColor),
+                const Icon(Icons.star_rounded,
+                    size: 14, color: AppTheme.warningColor),
                 const SizedBox(width: 3),
                 Text(
                   user.averageRating?.toStringAsFixed(1) ?? '—',
@@ -1427,62 +1393,190 @@ class _HomeProfileCompletionCard extends StatelessWidget {
   }
 }
 
-// ──────────────────────────────────────────────────────── why skillswap ──
+// ────────────────────────────────────────── community pillars & cta ──
 
-class _WhySkillSwapSection extends StatelessWidget {
-  const _WhySkillSwapSection();
+class _CommunityPillarsSection extends StatelessWidget {
+  const _CommunityPillarsSection();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: BentoCard(
-        padding: const EdgeInsets.all(16),
-        radius: 22,
-        accentGlow: AppTheme.primaryColor,
+      child: Container(
+        decoration: BoxDecoration(
+          color: isDark
+              ? AppTheme.darkSurface.withValues(alpha: 0.90)
+              : Colors.white.withValues(alpha: 0.95),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.12)
+                : AppTheme.primaryColor.withValues(alpha: 0.14),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.20 : 0.08),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const ThreeDIconPlate(
-                  icon: Icons.lightbulb_rounded,
-                  size: 30,
-                  primaryColor: AppTheme.primaryColor,
-                  secondaryColor: AppTheme.secondaryColor,
-                  elevation: 2,
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  'Why SkillSwap?',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primaryColor.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.auto_awesome_rounded,
+                                size: 12, color: AppTheme.primaryColor),
+                            SizedBox(width: 4),
+                            Text(
+                              'HOW IT WORKS',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                                color: AppTheme.primaryColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Why SkillSwap?',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Direct, fair knowledge exchange without barriers.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurface
+                          .withValues(alpha: isDark ? 0.65 : 0.60),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const _PillarItem(
+                    icon: Icons.savings_outlined,
+                    title: 'No Money Required',
+                    description:
+                        'Swap skills directly without financial barriers.',
+                  ),
+                  const SizedBox(height: 12),
+                  const _PillarItem(
+                    icon: Icons.connect_without_contact_rounded,
+                    title: 'Learn from Real People',
+                    description:
+                        'Get practical knowledge from peers and professionals.',
+                  ),
+                  const SizedBox(height: 12),
+                  const _PillarItem(
+                    icon: Icons.groups_2_rounded,
+                    title: 'Build Community',
+                    description:
+                        'Grow trusted connections through helpful exchanges.',
+                  ),
+                ],
+              ),
+            ),
+            // Seamless Integrated CTA footer
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0xFF6510B8),
+                    Color(0xFF821DD6),
+                    Color(0xFFA020F0),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            const _BenefitTile(
-              icon: Icons.money_off_csred_rounded,
-              title: 'No Money Required',
-              description: 'Swap skills directly without financial barriers.',
-            ),
-            const SizedBox(height: 12),
-            const _BenefitTile(
-              icon: Icons.group_rounded,
-              title: 'Learn from Real People',
-              description:
-                  'Get practical knowledge from peers and professionals.',
-            ),
-            const SizedBox(height: 12),
-            const _BenefitTile(
-              icon: Icons.diversity_3_rounded,
-              title: 'Build Community',
-              description:
-                  'Grow trusted connections through helpful exchanges.',
+                borderRadius:
+                    BorderRadius.vertical(bottom: Radius.circular(22)),
+              ),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Start Swapping Today',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        SizedBox(height: 1),
+                        Text(
+                          'Turn your skills into opportunities.',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppTheme.primaryColor,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      elevation: 2,
+                    ),
+                    onPressed: () => context.go('/explore'),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Explore',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
+                        SizedBox(width: 4),
+                        Icon(Icons.arrow_forward_rounded, size: 13),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -1491,8 +1585,8 @@ class _WhySkillSwapSection extends StatelessWidget {
   }
 }
 
-class _BenefitTile extends StatelessWidget {
-  const _BenefitTile({
+class _PillarItem extends StatelessWidget {
+  const _PillarItem({
     required this.icon,
     required this.title,
     required this.description,
@@ -1505,17 +1599,19 @@ class _BenefitTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 32,
-          height: 32,
+          width: 36,
+          height: 36,
           decoration: BoxDecoration(
             color: AppTheme.primaryColor.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(11),
           ),
-          child: Icon(icon, size: 17, color: AppTheme.primaryColor),
+          child: Icon(icon, size: 19, color: AppTheme.primaryColor),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -1525,7 +1621,7 @@ class _BenefitTile extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.1,
                 ),
@@ -1534,92 +1630,16 @@ class _BenefitTile extends StatelessWidget {
               Text(
                 description,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   height: 1.3,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                  color: theme.colorScheme.onSurface
+                      .withValues(alpha: isDark ? 0.65 : 0.60),
                 ),
               ),
             ],
           ),
         ),
       ],
-    );
-  }
-}
-
-// ────────────────────────────────────────── start swapping banner ──
-
-class _StartSwappingBanner extends StatelessWidget {
-  const _StartSwappingBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [
-              Color(0xFF6510B8),
-              Color(0xFF821DD6),
-              Color(0xFFA020F0),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.primaryColor.withValues(alpha: 0.30),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Start Swapping Skills Today',
-              style: TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                letterSpacing: -0.2,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Join the community and turn your skills into opportunities.',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.white.withValues(alpha: 0.88),
-                height: 1.3,
-              ),
-            ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppTheme.primaryColor,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-              onPressed: () => context.go('/explore'),
-              icon: const Icon(Icons.explore_rounded, size: 16),
-              label: const Text(
-                'Explore Community',
-                style:
-                    TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

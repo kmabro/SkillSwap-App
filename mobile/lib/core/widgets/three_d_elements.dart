@@ -366,12 +366,9 @@ class BentoCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(radius),
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-              child: SizedBox(
-                width: double.infinity,
-                child: Padding(
-                  padding: padding,
-                  child: child,
-                ),
+              child: Padding(
+                padding: padding,
+                child: child,
               ),
             ),
           ),
