@@ -22,10 +22,14 @@ class AdminStats {
     required this.activeExchanges,
     required this.completedExchanges,
     required this.pendingReports,
-  });
+    int? activeUsers,
+  }) : _activeUsers = activeUsers;
 
   final int totalUsers;
   final int blockedUsers;
+  final int? _activeUsers;
+  int get activeUsers =>
+      _activeUsers ?? (totalUsers - blockedUsers).clamp(0, totalUsers);
   final int pendingRequests;
   final int activeExchanges;
   final int completedExchanges;

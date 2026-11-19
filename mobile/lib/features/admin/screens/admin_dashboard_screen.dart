@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../auth/controllers/auth_controller.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/fade_in.dart';
 import '../../../core/widgets/states.dart';
 import '../../../core/widgets/three_d_elements.dart';
@@ -83,61 +82,62 @@ class AdminDashboardScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
               FadeIn(
-                child: GridView.count(
-                  crossAxisCount:
-                      MediaQuery.of(context).size.width > 420 ? 3 : 2,
+                child: GridView(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount:
+                        MediaQuery.of(context).size.width > 420 ? 3 : 2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    mainAxisExtent: 114,
+                  ),
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 1.30,
                   children: [
                     _Stat(
                       icon: Icons.people_alt_rounded,
                       label: 'Total Users',
                       value: s.totalUsers,
-                      primary: const Color(0xFF7515D5),
-                      secondary: const Color(0xFFA020F0),
+                      primary: const Color(0xFF7C3AED),
                     ),
                     _Stat(
-                      icon: Icons.block_rounded,
-                      label: 'Blocked',
-                      value: s.blockedUsers,
-                      primary: AppTheme.dangerColor,
-                      secondary: const Color(0xFFFF8A70),
-                    ),
-                    _Stat(
-                      icon: Icons.hourglass_top_rounded,
-                      label: 'Pending Req.',
-                      value: s.pendingRequests,
-                      primary: const Color(0xFFA020F0),
-                      secondary: const Color(0xFFC9A0F5),
+                      icon: Icons.person_pin_circle_rounded,
+                      label: 'Active Users',
+                      value: s.activeUsers,
+                      primary: const Color(0xFF059669),
                     ),
                     _Stat(
                       icon: Icons.swap_horiz_rounded,
-                      label: 'Active Exch.',
+                      label: 'Active Swaps',
                       value: s.activeExchanges,
-                      primary: AppTheme.infoColor,
-                      secondary: const Color(0xFF5ED5A8),
+                      primary: const Color(0xFF0D9488),
                     ),
                     _Stat(
-                      icon: Icons.done_all_rounded,
-                      label: 'Completed',
+                      icon: Icons.check_circle_rounded,
+                      label: 'Completed Swaps',
                       value: s.completedExchanges,
-                      primary: AppTheme.successColor,
-                      secondary: const Color(0xFF5BD48B),
+                      primary: const Color(0xFF2563EB),
+                    ),
+                    _Stat(
+                      icon: Icons.hourglass_top_rounded,
+                      label: 'Pending Requests',
+                      value: s.pendingRequests,
+                      primary: const Color(0xFF9333EA),
                     ),
                     _Stat(
                       icon: Icons.flag_rounded,
                       label: 'Pending Reports',
                       value: s.pendingReports,
-                      primary: AppTheme.warningColor,
-                      secondary: const Color(0xFFFF8A70),
+                      primary: const Color(0xFFEA580C),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
+              FadeIn(
+                delay: const Duration(milliseconds: 60),
+                child: _PlatformStatusCard(pendingReports: s.pendingReports),
+              ),
+              const SizedBox(height: 18),
               const Text(
                 'Moderation & Platform Tools',
                 style: TextStyle(
@@ -309,42 +309,152 @@ class AdminDashboardScreen extends ConsumerWidget {
   }
 }
 
+class _PlatformStatusCard extends StatelessWidget {
+  const _PlatformStatusCard({required this.pendingReports});
+
+  final int pendingReports;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasIssues = pendingReports > 0;
+    final statusColor = hasIssues ? const Color(0xFFEA580C) : const Color(0xFF059669);
+
+    return InkWell(
+      onTap: () {
+        if (hasIssues) {
+          context.push('/admin/reports');
+        } else {
+          context.push('/admin/alerts');
+        }
+      },
+      borderRadius: BorderRadius.circular(16),
+      child: BentoCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        radius: 16,
+        accentGlow: statusColor,
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: statusColor.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: statusColor.withValues(alpha: 0.28),
+                  width: 1,
+                ),
+              ),
+              child: Icon(
+                hasIssues
+                    ? Icons.warning_amber_rounded
+                    : Icons.check_circle_rounded,
+                size: 20,
+                color: statusColor,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        hasIssues ? 'Action Needed' : 'Platform Status',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          hasIssues ? '$pendingReports REPORT${pendingReports == 1 ? '' : 'S'}' : 'OPERATIONAL',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                            color: statusColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    hasIssues
+                        ? '$pendingReports user report${pendingReports == 1 ? '' : 's'} awaiting moderation'
+                        : 'All systems live and operational. 0 reports pending.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.6),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 13,
+              color: statusColor,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Stat extends StatelessWidget {
   const _Stat({
     required this.icon,
     required this.label,
     required this.value,
     required this.primary,
-    required this.secondary,
   });
 
   final IconData icon;
   final String label;
   final int value;
   final Color primary;
-  final Color secondary;
 
   @override
   Widget build(BuildContext context) {
     return BentoCard(
-      padding: const EdgeInsets.all(12),
-      radius: 18,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      radius: 16,
       accentGlow: primary,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 34,
+            height: 34,
             decoration: BoxDecoration(
-              color: primary.withValues(alpha: 0.14),
+              color: primary.withValues(alpha: 0.12),
               shape: BoxShape.circle,
               border: Border.all(
-                color: primary.withValues(alpha: 0.28),
+                color: primary.withValues(alpha: 0.25),
                 width: 1,
               ),
             ),
-            child: Icon(icon, size: 20, color: primary),
+            child: Icon(icon, size: 18, color: primary),
           ),
           const SizedBox(height: 6),
           CountUpNumber(
@@ -355,19 +465,21 @@ class _Stat extends StatelessWidget {
               letterSpacing: -0.4,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withValues(alpha: 0.6),
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurface
+                    .withValues(alpha: 0.65),
+              ),
             ),
           ),
         ],
