@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptics.dart';
 import '../../../core/widgets/branded_loader.dart';
 import '../../../core/widgets/fade_in.dart';
 import '../../../core/widgets/states.dart';
+import '../../../core/widgets/three_d_elements.dart';
 import '../../../core/widgets/user_widgets.dart';
 import '../../../domain/logic/trust_metrics.dart';
 import '../../../domain/models/user_profile.dart';
@@ -37,6 +39,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen>
 
   void _onTabChanged() {
     if (_tabs.indexIsChanging) Haptics.selection();
+    if (mounted) setState(() {});
   }
 
   @override
@@ -51,20 +54,116 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('Leaderboard'),
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: const [
-            Tab(text: 'Top exchangers'),
-            Tab(text: 'Top rated'),
+      ),
+      body: MeshAtmosphere(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppTheme.darkSurface
+                      : Colors.black.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _LeaderboardTabPill(
+                        label: 'Top exchangers',
+                        icon: Icons.swap_calls_rounded,
+                        isSelected: _tabs.index == 0,
+                        onTap: () => _tabs.animateTo(0),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: _LeaderboardTabPill(
+                        label: 'Top rated',
+                        icon: Icons.star_rounded,
+                        isSelected: _tabs.index == 1,
+                        onTap: () => _tabs.animateTo(1),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: TabBarView(
+                controller: _tabs,
+                children: const [
+                  _BoardView(byExchanges: true),
+                  _BoardView(byExchanges: false),
+                ],
+              ),
+            ),
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabs,
-        children: const [
-          _BoardView(byExchanges: true),
-          _BoardView(byExchanges: false),
-        ],
+    );
+  }
+}
+
+class _LeaderboardTabPill extends StatelessWidget {
+  const _LeaderboardTabPill({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? Theme.of(context).colorScheme.surface
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: isSelected ? AppTheme.primaryColor : Colors.grey,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.onSurface
+                    : Colors.grey,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -295,12 +295,6 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
               return Scaffold(
                 appBar: AppBar(
                   title: const Text('My Skills'),
-                  bottom: const TabBar(
-                    tabs: [
-                      Tab(text: 'Skills I Offer'),
-                      Tab(text: 'Skills I Want'),
-                    ],
-                  ),
                 ),
                 floatingActionButton: FloatingActionButton.extended(
                   heroTag: 'add-skill',
@@ -321,10 +315,51 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
                       final wanted = list
                           .where((s) => s.kind == SkillKind.wanted)
                           .toList();
-                      return TabBarView(
+                      return Column(
                         children: [
-                          _buildSkillList(SkillKind.offered, offered),
-                          _buildSkillList(SkillKind.wanted, wanted),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).brightness == Brightness.dark
+                                    ? AppTheme.darkSurface
+                                    : Colors.black.withValues(alpha: 0.05),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: _SkillTabPill(
+                                      label: 'Skills I Offer',
+                                      icon: Icons.school_rounded,
+                                      count: offered.length,
+                                      isSelected: teaching,
+                                      onTap: () => tabController.animateTo(0),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: _SkillTabPill(
+                                      label: 'Skills I Want',
+                                      icon: Icons.lightbulb_rounded,
+                                      count: wanted.length,
+                                      isSelected: !teaching,
+                                      onTap: () => tabController.animateTo(1),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: TabBarView(
+                              children: [
+                                _buildSkillList(SkillKind.offered, offered),
+                                _buildSkillList(SkillKind.wanted, wanted),
+                              ],
+                            ),
+                          ),
                         ],
                       );
                     },
@@ -464,6 +499,94 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _SkillTabPill extends StatelessWidget {
+  const _SkillTabPill({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.onTap,
+    this.count = 0,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? Theme.of(context).colorScheme.surface
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: isSelected ? AppTheme.primaryColor : Colors.grey,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected
+                      ? Theme.of(context).colorScheme.onSurface
+                      : Colors.grey,
+                ),
+              ),
+            ),
+            if (count > 0) ...[
+              const SizedBox(width: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? AppTheme.primaryColor
+                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: isSelected ? Colors.white : Colors.grey.shade700,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

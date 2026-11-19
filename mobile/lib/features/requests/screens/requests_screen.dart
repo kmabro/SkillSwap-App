@@ -17,7 +17,7 @@ import '../../../domain/models/exchange_request.dart';
 import '../../../domain/models/skill.dart';
 import '../../../services/repository_providers.dart';
 
-/// Requests inbox with Incoming / Outgoing / Active tabs (web parity).
+/// Requests inbox with Active / Incoming / Outgoing / Completed tabs.
 class RequestsScreen extends ConsumerWidget {
   const RequestsScreen({super.key, this.initialTabIndex = 0});
 
@@ -26,58 +26,214 @@ class RequestsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final myUid = ref.watch(currentUidProvider);
+    final activeCount = ref.watch(activeRequestsProvider).value?.length ?? 0;
+    final incomingCount = ref.watch(incomingRequestsProvider).value?.length ?? 0;
+    final outgoingCount = ref.watch(outgoingRequestsProvider).value?.length ?? 0;
+    final completedCount = ref.watch(completedRequestsProvider).value?.length ?? 0;
+
     return DefaultTabController(
       length: 4,
       initialIndex: initialTabIndex.clamp(0, 3),
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Exchanges'),
-          bottom: const TabBar(
-            labelPadding: EdgeInsets.symmetric(horizontal: 4),
-            tabs: [
-              Tab(text: 'Active'),
-              Tab(text: 'Incoming'),
-              Tab(text: 'Outgoing'),
-              Tab(text: 'Completed'),
+        ),
+        body: MeshAtmosphere(
+          child: Column(
+            children: [
+              Builder(
+                builder: (context) {
+                  final tabController = DefaultTabController.of(context);
+                  return AnimatedBuilder(
+                    animation: tabController,
+                    builder: (context, _) {
+                      final current = tabController.index;
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? AppTheme.darkSurface
+                                : Colors.black.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: _RequestTabPill(
+                                  label: 'Active',
+                                  icon: Icons.swap_horiz_rounded,
+                                  count: activeCount,
+                                  isSelected: current == 0,
+                                  onTap: () => tabController.animateTo(0),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: _RequestTabPill(
+                                  label: 'Incoming',
+                                  icon: Icons.call_received_rounded,
+                                  count: incomingCount,
+                                  isSelected: current == 1,
+                                  onTap: () => tabController.animateTo(1),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: _RequestTabPill(
+                                  label: 'Outgoing',
+                                  icon: Icons.call_made_rounded,
+                                  count: outgoingCount,
+                                  isSelected: current == 2,
+                                  onTap: () => tabController.animateTo(2),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: _RequestTabPill(
+                                  label: 'Completed',
+                                  icon: Icons.task_alt_rounded,
+                                  count: completedCount,
+                                  isSelected: current == 3,
+                                  onTap: () => tabController.animateTo(3),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _RequestList(
+                      provider: activeRequestsProvider,
+                      myUid: myUid ?? '',
+                      emptyIcon: Icons.swap_horiz_rounded,
+                      emptyTitle: 'No active exchanges',
+                      emptyMessage:
+                          'Accepted exchanges show up here. You can hold video meetings and track shared notes.',
+                    ),
+                    _RequestList(
+                      provider: incomingRequestsProvider,
+                      myUid: myUid ?? '',
+                      emptyIcon: Icons.inbox_outlined,
+                      emptyTitle: 'No incoming requests',
+                      emptyMessage: 'When someone wants to exchange skills with you, '
+                          'requests appear here.',
+                    ),
+                    _RequestList(
+                      provider: outgoingRequestsProvider,
+                      myUid: myUid ?? '',
+                      emptyIcon: Icons.outbound_outlined,
+                      emptyTitle: 'No outgoing requests',
+                      emptyMessage: 'Send a request from a match card, explore, or a profile.',
+                    ),
+                    _RequestList(
+                      provider: completedRequestsProvider,
+                      myUid: myUid ?? '',
+                      emptyIcon: Icons.task_alt_rounded,
+                      emptyTitle: 'No completed exchanges yet',
+                      emptyMessage:
+                          'When you finish learning and teaching skills with peers, your swap history appears here.',
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
-        body: MeshAtmosphere(
-          child: TabBarView(
-            children: [
-              _RequestList(
-                provider: activeRequestsProvider,
-                myUid: myUid ?? '',
-                emptyIcon: Icons.swap_horiz_rounded,
-                emptyTitle: 'No active exchanges',
-                emptyMessage:
-                    'Accepted exchanges show up here. You can hold video meetings and track shared notes.',
+      ),
+    );
+  }
+}
+
+class _RequestTabPill extends StatelessWidget {
+  const _RequestTabPill({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.onTap,
+    this.count = 0,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? Theme.of(context).colorScheme.surface
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 13.5,
+              color: isSelected ? AppTheme.primaryColor : Colors.grey,
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected
+                      ? Theme.of(context).colorScheme.onSurface
+                      : Colors.grey,
+                ),
               ),
-              _RequestList(
-                provider: incomingRequestsProvider,
-                myUid: myUid ?? '',
-                emptyIcon: Icons.inbox_outlined,
-                emptyTitle: 'No incoming requests',
-                emptyMessage: 'When someone wants to exchange skills with you, '
-                    'requests appear here.',
-              ),
-              _RequestList(
-                provider: outgoingRequestsProvider,
-                myUid: myUid ?? '',
-                emptyIcon: Icons.outbound_outlined,
-                emptyTitle: 'No outgoing requests',
-                emptyMessage: 'Send a request from a match card, explore, or a profile.',
-              ),
-              _RequestList(
-                provider: completedRequestsProvider,
-                myUid: myUid ?? '',
-                emptyIcon: Icons.task_alt_rounded,
-                emptyTitle: 'No completed exchanges yet',
-                emptyMessage:
-                    'When you finish learning and teaching skills with peers, your swap history appears here.',
+            ),
+            if (count > 0) ...[
+              const SizedBox(width: 3.5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? AppTheme.primaryColor
+                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    color: isSelected ? Colors.white : Colors.grey.shade700,
+                  ),
+                ),
               ),
             ],
-          ),
+          ],
         ),
       ),
     );
