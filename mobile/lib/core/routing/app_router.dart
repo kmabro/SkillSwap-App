@@ -223,7 +223,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                         : tabParam == 'community'
                             ? 2
                             : int.tryParse(tabParam ?? '');
-                return _fadePage(ExploreScreen(initialTab: initialTab));
+                final categoryParam = state.uri.queryParameters['category'];
+                return _fadePage(ExploreScreen(
+                  initialTab: initialTab,
+                  initialCategory: categoryParam,
+                ));
               },
             ),
           ]),

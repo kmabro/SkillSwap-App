@@ -18,6 +18,7 @@ import '../../../domain/enums.dart';
 import '../../../domain/logic/trust_metrics.dart';
 import '../../../domain/models/exchange_request.dart';
 import '../../../domain/models/user_profile.dart';
+import '../../../services/popular_categories_service.dart';
 import '../../../services/repository_providers.dart';
 import '../widgets/dashboard_extras.dart';
 
@@ -48,6 +49,8 @@ class HomeScreen extends ConsumerWidget {
             ref.invalidate(incomingRequestsProvider);
             ref.invalidate(outgoingRequestsProvider);
             ref.invalidate(topUsersProvider);
+            ref.invalidate(popularCategoriesProvider);
+            await PopularCategoriesService.invalidateCache();
           },
           child: ListView(
             padding: const EdgeInsets.only(bottom: 24),
@@ -973,58 +976,72 @@ class _DashActions extends StatelessWidget {
 // ─────────────────────────────────────────── categories marquee ──
 
 /// Continuous auto-scrolling infinite carousel of skill categories
-/// that glides like a seamless chain and allows full interactive swiping.
-class _InfiniteCategoryMarquee extends StatefulWidget {
+/// powered by dynamic popularity rankings, 24-hour persistent cache,
+/// lifecycle-aware battery protection, and direct 1-tap filtering.
+class _InfiniteCategoryMarquee extends ConsumerStatefulWidget {
   const _InfiniteCategoryMarquee();
 
   @override
-  State<_InfiniteCategoryMarquee> createState() =>
+  ConsumerState<_InfiniteCategoryMarquee> createState() =>
       _InfiniteCategoryMarqueeState();
 }
 
-class _InfiniteCategoryMarqueeState extends State<_InfiniteCategoryMarquee> {
+class _InfiniteCategoryMarqueeState
+    extends ConsumerState<_InfiniteCategoryMarquee>
+    with WidgetsBindingObserver {
   late final ScrollController _scrollController;
   Timer? _autoScrollTimer;
   bool _isInteracting = false;
   Timer? _resumeTimer;
-
-  static const List<String> _categories = [
-    'Programming',
-    'UI Design',
-    'Machine Learning',
-    'Mobile App Development',
-    'Cloud Computing',
-    'Cybersecurity',
-    'Data Science',
-    'Languages and Linguistics',
-    'DevOps Engineering',
-    'Graphic Design',
-    'Product Management',
-    'Audio and Music Production',
-  ];
+  double _distanceScrolled = 0.0;
+  static const double _maxGlideDistance = 6600.0; // ~3 full loops
 
   static const double _initialOffset = 1000.0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _scrollController = ScrollController(initialScrollOffset: _initialOffset);
     WidgetsBinding.instance.addPostFrameCallback((_) => _startGlide());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
+      _stopGlide();
+    } else if (state == AppLifecycleState.resumed) {
+      if (!_isInteracting && _distanceScrolled < _maxGlideDistance) {
+        _startGlide();
+      }
+    }
   }
 
   void _startGlide() {
     _autoScrollTimer?.cancel();
     _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 32), (_) {
       if (!_isInteracting && _scrollController.hasClients) {
+        if (_distanceScrolled >= _maxGlideDistance) {
+          _stopGlide();
+          return;
+        }
         final current = _scrollController.offset;
         final max = _scrollController.position.maxScrollExtent;
         if (current >= max - 60) {
           _scrollController.jumpTo(_initialOffset);
         } else {
           _scrollController.jumpTo(current + 0.85);
+          _distanceScrolled += 0.85;
         }
       }
     });
+  }
+
+  void _stopGlide() {
+    _autoScrollTimer?.cancel();
+    _autoScrollTimer = null;
   }
 
   void _onPointerDown() {
@@ -1035,13 +1052,20 @@ class _InfiniteCategoryMarqueeState extends State<_InfiniteCategoryMarquee> {
   void _onPointerUp() {
     _resumeTimer?.cancel();
     _resumeTimer = Timer(const Duration(milliseconds: 1400), () {
-      if (mounted) setState(() => _isInteracting = false);
+      if (mounted) {
+        setState(() {
+          _isInteracting = false;
+          _distanceScrolled = 0.0;
+        });
+        _startGlide();
+      }
     });
   }
 
   @override
   void dispose() {
-    _autoScrollTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _stopGlide();
     _resumeTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
@@ -1098,6 +1122,8 @@ class _InfiniteCategoryMarqueeState extends State<_InfiniteCategoryMarquee> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final categories = ref.watch(popularCategoriesProvider).value ??
+        PopularCategoriesService.defaultCategories;
 
     return SizedBox(
       height: 82,
@@ -1110,7 +1136,7 @@ class _InfiniteCategoryMarqueeState extends State<_InfiniteCategoryMarquee> {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           itemBuilder: (context, index) {
-            final category = _categories[index % _categories.length];
+            final category = categories[index % categories.length];
             final icon = _iconFor(category);
 
             return Padding(
@@ -1118,7 +1144,8 @@ class _InfiniteCategoryMarqueeState extends State<_InfiniteCategoryMarquee> {
               child: PressableScale(
                 onTap: () {
                   Haptics.selection();
-                  context.go('/explore?tab=skills');
+                  final encoded = Uri.encodeComponent(category);
+                  context.go('/explore?tab=skills&category=$encoded');
                 },
                 child: Container(
                   width: 172,

@@ -25,9 +25,10 @@ import '../widgets/vouch_badge.dart';
 /// Explore: Discover mutual matches, catalog skills, and ranked community members
 /// with real-time online presence, comprehensive filters, and smart reciprocal matching.
 class ExploreScreen extends ConsumerStatefulWidget {
-  const ExploreScreen({super.key, this.initialTab});
+  const ExploreScreen({super.key, this.initialTab, this.initialCategory});
 
   final int? initialTab;
+  final String? initialCategory;
 
   @override
   ConsumerState<ExploreScreen> createState() => _ExploreScreenState();
@@ -51,6 +52,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   void initState() {
     super.initState();
     _selectedTab = widget.initialTab ?? 0;
+    _selectedCategory = widget.initialCategory;
+  }
+
+  @override
+  void didUpdateWidget(covariant ExploreScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialCategory != null &&
+        widget.initialCategory != _selectedCategory) {
+      setState(() => _selectedCategory = widget.initialCategory);
+    }
+    if (widget.initialTab != null && widget.initialTab != _selectedTab) {
+      setState(() => _selectedTab = widget.initialTab!);
+    }
   }
 
   @override
