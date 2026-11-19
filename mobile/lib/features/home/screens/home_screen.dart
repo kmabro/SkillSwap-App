@@ -16,7 +16,6 @@ import '../../../core/widgets/ui_kit.dart';
 import '../../../core/widgets/user_widgets.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/logic/trust_metrics.dart';
-import '../../../domain/logic/user_ranking.dart';
 import '../../../domain/models/exchange_request.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../../services/repository_providers.dart';
@@ -114,13 +113,14 @@ class HomeScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SectionHeader(
-                      title: 'Top exchangers',
-                      subtitle: 'Highest rated people this month',
-                      icon: Icons.emoji_events_rounded,
-                      actionLabel: 'Leaderboard',
-                      onAction: () => context.push('/leaderboard'),
+                      title: 'Popular categories',
+                      subtitle: 'Explore skills by discipline',
+                      icon: Icons.category_rounded,
+                      actionLabel: 'See all',
+                      onAction: () => context.go('/explore?tab=skills'),
                     ),
-                    const _TopUsers(),
+                    const SizedBox(height: 4),
+                    const _InfiniteCategoryMarquee(),
                   ],
                 ),
               ),
@@ -970,288 +970,236 @@ class _DashActions extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────── top users ──
+// ─────────────────────────────────────────── categories marquee ──
 
-/// Horizontal rail of compact profile cards for this month's top exchangers.
-class _TopUsers extends ConsumerWidget {
-  const _TopUsers();
+/// Continuous auto-scrolling infinite carousel of skill categories
+/// that glides like a seamless chain and allows full interactive swiping.
+class _InfiniteCategoryMarquee extends StatefulWidget {
+  const _InfiniteCategoryMarquee();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final top = ref.watch(topUsersProvider);
-    final theme = Theme.of(context);
-    return top.when(
-      loading: () => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-        child: Row(
-          children: [
-            for (var i = 0; i < 3; i++) ...[
-              if (i > 0) const SizedBox(width: 10),
-              const Expanded(
-                child: SkeletonBox(height: 148, radius: 20),
-              ),
-            ],
-          ],
-        ),
-      ),
-      error: (e, _) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-        child: Text('$e',
-            style: TextStyle(color: theme.colorScheme.error, fontSize: 12.5)),
-      ),
-      data: (allUsers) {
-        final hidden =
-            ref.watch(reportedTargetsProvider).value ?? const <String>{};
-        final myUid = ref.watch(currentUidProvider);
-        final seen = <String>{};
-        final users = allUsers
-            .where((u) =>
-                u.uid != myUid &&
-                !hidden.contains(u.uid) &&
-                seen.add(u.uid))
-            .toList();
-        final rankedUsers =
-            UserRanking.sort(users, CommunitySortOption.recommended);
-
-        if (rankedUsers.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-            child: PressableScale(
-              onTap: () => context.push('/leaderboard'),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? AppTheme.darkSurface.withValues(alpha: 0.85)
-                      : Colors.white.withValues(alpha: 0.95),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white.withValues(alpha: 0.12)
-                        : Colors.white.withValues(alpha: 0.85),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    const ThreeDIconPlate(
-                      icon: Icons.emoji_events_rounded,
-                      primaryColor: AppTheme.primaryColor,
-                      secondaryColor: AppTheme.secondaryColor,
-                      size: 28,
-                      elevation: 1,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Be the first to rank on the leaderboard!',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      size: 13,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }
-        final shown = rankedUsers.take(8).toList();
-        return SizedBox(
-          height: 164,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-            scrollDirection: Axis.horizontal,
-            itemCount: shown.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (context, i) =>
-                _TopUserCard(user: shown[i], rank: i + 1),
-          ),
-        );
-      },
-    );
-  }
+  State<_InfiniteCategoryMarquee> createState() =>
+      _InfiniteCategoryMarqueeState();
 }
 
-/// Compact horizontal profile card: avatar, rank badge, name, rating, swaps.
-class _TopUserCard extends StatelessWidget {
-  const _TopUserCard({required this.user, required this.rank});
+class _InfiniteCategoryMarqueeState extends State<_InfiniteCategoryMarquee> {
+  late final ScrollController _scrollController;
+  Timer? _autoScrollTimer;
+  bool _isInteracting = false;
+  Timer? _resumeTimer;
 
-  final UserProfile user;
-  final int rank;
+  static const List<String> _categories = [
+    'Programming',
+    'UI Design',
+    'Machine Learning',
+    'Mobile App Development',
+    'Cloud Computing',
+    'Cybersecurity',
+    'Data Science',
+    'Languages and Linguistics',
+    'DevOps Engineering',
+    'Graphic Design',
+    'Product Management',
+    'Audio and Music Production',
+  ];
+
+  static const double _initialOffset = 1000.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = ScrollController(initialScrollOffset: _initialOffset);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startGlide());
+  }
+
+  void _startGlide() {
+    _autoScrollTimer?.cancel();
+    _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 32), (_) {
+      if (!_isInteracting && _scrollController.hasClients) {
+        final current = _scrollController.offset;
+        final max = _scrollController.position.maxScrollExtent;
+        if (current >= max - 60) {
+          _scrollController.jumpTo(_initialOffset);
+        } else {
+          _scrollController.jumpTo(current + 0.85);
+        }
+      }
+    });
+  }
+
+  void _onPointerDown() {
+    _isInteracting = true;
+    _resumeTimer?.cancel();
+  }
+
+  void _onPointerUp() {
+    _resumeTimer?.cancel();
+    _resumeTimer = Timer(const Duration(milliseconds: 1400), () {
+      if (mounted) setState(() => _isInteracting = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoScrollTimer?.cancel();
+    _resumeTimer?.cancel();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  static IconData _iconFor(String category) {
+    final c = category.toLowerCase();
+    if (c.contains('coding') ||
+        c.contains('programming') ||
+        c.contains('software') ||
+        c.contains('development') ||
+        c.contains('api') ||
+        c.contains('backend') ||
+        c.contains('frontend')) {
+      return Icons.code_rounded;
+    }
+    if (c.contains('mobile') || c.contains('app')) {
+      return Icons.phone_android_rounded;
+    }
+    if (c.contains('ai') ||
+        c.contains('machine learning') ||
+        c.contains('intelligence')) {
+      return Icons.psychology_rounded;
+    }
+    if (c.contains('music') || c.contains('audio')) {
+      return Icons.music_note_rounded;
+    }
+    if (c.contains('design') ||
+        c.contains('ui') ||
+        c.contains('ux') ||
+        c.contains('graphic')) {
+      return Icons.palette_rounded;
+    }
+    if (c.contains('cloud') || c.contains('devops')) {
+      return Icons.cloud_done_rounded;
+    }
+    if (c.contains('security') || c.contains('cyber')) {
+      return Icons.security_rounded;
+    }
+    if (c.contains('data')) {
+      return Icons.insights_rounded;
+    }
+    if (c.contains('language') || c.contains('linguistics')) {
+      return Icons.translate_rounded;
+    }
+    if (c.contains('product') ||
+        c.contains('management') ||
+        c.contains('business')) {
+      return Icons.business_center_rounded;
+    }
+    return Icons.category_rounded;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final (rankGradient, rankShadowColor, rankLabel) = switch (rank) {
-      1 => (
-          const [Color(0xFFFFD700), Color(0xFFFFA500)],
-          const Color(0xFFFFB547),
-          '#1 GOLD'
-        ),
-      2 => (
-          const [Color(0xFFE0E0E0), Color(0xFFA8B5C4)],
-          const Color(0xFFA8B5C4),
-          '#2 SILVER'
-        ),
-      3 => (
-          const [Color(0xFFE5A87B), Color(0xFFCD8C5C)],
-          const Color(0xFFCD8C5C),
-          '#3 BRONZE'
-        ),
-      _ => (
-          [
-            theme.colorScheme.onSurface.withValues(alpha: 0.15),
-            theme.colorScheme.onSurface.withValues(alpha: 0.25)
-          ],
-          Colors.transparent,
-          '#$rank'
-        ),
-    };
+    return SizedBox(
+      height: 82,
+      child: Listener(
+        onPointerDown: (_) => _onPointerDown(),
+        onPointerUp: (_) => _onPointerUp(),
+        onPointerCancel: (_) => _onPointerUp(),
+        child: ListView.builder(
+          controller: _scrollController,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          itemBuilder: (context, index) {
+            final category = _categories[index % _categories.length];
+            final icon = _iconFor(category);
 
-    return PressableScale(
-      onTap: () => context.push('/users/${user.uid}'),
-      child: Container(
-        width: 144,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: isDark
-              ? AppTheme.darkSurface.withValues(alpha: 0.90)
-              : Colors.white.withValues(alpha: 0.95),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.12)
-                : Colors.white.withValues(alpha: 0.85),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-            if (rank <= 3)
-              BoxShadow(
-                color: rankShadowColor.withValues(alpha: isDark ? 0.25 : 0.15),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(2),
+            return Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: PressableScale(
+                onTap: () {
+                  Haptics.selection();
+                  context.go('/explore?tab=skills');
+                },
+                child: Container(
+                  width: 172,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: rank <= 3
-                        ? LinearGradient(
-                            colors: rankGradient,
+                    color: isDark
+                        ? AppTheme.darkSurface.withValues(alpha: 0.90)
+                        : Colors.white.withValues(alpha: 0.95),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : AppTheme.primaryColor.withValues(alpha: 0.12),
+                      width: 1.1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.primaryColor
+                            .withValues(alpha: isDark ? 0.22 : 0.06),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF6510B8), Color(0xFFA020F0)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                          )
-                        : null,
-                    boxShadow: rank <= 3
-                        ? [
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
                             BoxShadow(
-                              color: rankShadowColor.withValues(alpha: 0.40),
-                              blurRadius: 6,
+                              color:
+                                  AppTheme.primaryColor.withValues(alpha: 0.28),
+                              blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
-                          ]
-                        : null,
-                  ),
-                  child: UserAvatar(profile: user, radius: 18),
-                ),
-                const Spacer(),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: rankGradient,
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: rank <= 3
-                        ? [
-                            BoxShadow(
-                              color: rankShadowColor.withValues(alpha: 0.40),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
+                          ],
+                        ),
+                        child: Icon(icon, size: 19, color: Colors.white),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              category,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                          ]
-                        : null,
-                  ),
-                  child: Text(
-                    rankLabel,
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.3,
-                      color: rank <= 3
-                          ? Colors.black87
-                          : (isDark ? Colors.white : Colors.black87),
-                    ),
+                            const SizedBox(height: 2),
+                            const Text(
+                              'Explore →',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.primaryColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              user.name.split(' ').first,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                fontSize: 13.5,
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '@${user.username}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 10.5,
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-              ),
-            ),
-            const Spacer(),
-            Row(
-              children: [
-                const Icon(Icons.star_rounded,
-                    size: 14, color: AppTheme.warningColor),
-                const SizedBox(width: 3),
-                Text(
-                  user.averageRating?.toStringAsFixed(1) ?? '—',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '${user.completedExchanges} swaps',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
