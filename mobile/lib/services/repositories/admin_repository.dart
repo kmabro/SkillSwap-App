@@ -325,6 +325,17 @@ abstract class AdminRepository {
 
   /// Append-only trail of every moderation action (newest first).
   Stream<List<AdminAuditLog>> watchAuditLogs({int limit = 120});
+
+  /// Broadcasts a platform announcement to all registered users.
+  Future<int> broadcastAnnouncement({
+    required String message,
+    required String category,
+    String? title,
+    String? route,
+  });
+
+  /// Realtime stream of past broadcast announcements.
+  Stream<List<Map<String, dynamic>>> watchBroadcastAnnouncements({int limit = 20});
 }
 
 class FirebaseAdminRepository implements AdminRepository {
@@ -1112,6 +1123,80 @@ class FirebaseAdminRepository implements AdminRepository {
         for (final d in snap.docs)
           d.id: UserProfile.fromFirestore(d.id, d.data()),
     };
+  }
+
+  @override
+  Future<int> broadcastAnnouncement({
+    required String message,
+    required String category,
+    String? title,
+    String? route,
+  }) async {
+    final trimmed = message.trim();
+    if (trimmed.isEmpty) {
+      throw const ValidationFailure('Announcement message cannot be empty.');
+    }
+
+    final effectiveMessage = (title != null && title.trim().isNotEmpty)
+        ? '${title.trim()}: $trimmed'
+        : trimmed;
+
+    final usersSnap = await _db.collection('users').get();
+    final users = usersSnap.docs;
+    if (users.isEmpty) return 0;
+
+    // 1. Save to announcements collection for historical tracking
+    await _db.collection('announcements').add({
+      'title': title?.trim() ?? '',
+      'message': trimmed,
+      'category': category,
+      'route': route ?? '/notifications',
+      'createdAt': FieldValue.serverTimestamp(),
+      'createdBy': _bootstrap.auth.currentUser?.uid ?? '',
+      'recipientCount': users.length,
+    });
+
+    // 2. Deliver notification to every user in Firestore batches of up to 450
+    const batchSize = 450;
+    for (var i = 0; i < users.length; i += batchSize) {
+      final chunk = users.sublist(i, (i + batchSize).clamp(0, users.length));
+      final batch = _db.batch();
+      for (final doc in chunk) {
+        final notifRef = _db.collection('notifications').doc();
+        batch.set(notifRef, {
+          'uid': doc.id,
+          'message': effectiveMessage,
+          'notifType': 'announcement',
+          'route': route ?? '/notifications',
+          'isRead': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+
+    // 3. Log audit event
+    await _audit(
+      action: 'announcement.broadcast',
+      summary: 'Broadcasted "$category" announcement to ${users.length} users',
+      targetType: 'platform',
+    );
+
+    return users.length;
+  }
+
+  @override
+  Stream<List<Map<String, dynamic>>> watchBroadcastAnnouncements({int limit = 20}) {
+    return _db
+        .collection('announcements')
+        .orderBy('createdAt', descending: true)
+        .limit(limit)
+        .snapshots()
+        .map((snap) => snap.docs.map((d) {
+              final data = d.data();
+              data['id'] = d.id;
+              return data;
+            }).toList());
   }
 }
 

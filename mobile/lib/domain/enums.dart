@@ -143,6 +143,7 @@ enum NotificationType {
   completionConfirmation('completion_confirmation'),
   rating('rating'),
   newMatch('new_match'),
+  announcement('announcement'),
   system('system');
 
   const NotificationType(this.value);

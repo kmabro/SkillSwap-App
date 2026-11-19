@@ -144,6 +144,11 @@ final adminSkillsProvider = StreamProvider.autoDispose<List<Skill>>((ref) {
   return ref.watch(adminRepositoryProvider).watchSkills();
 });
 
+final adminAnnouncementsProvider =
+    StreamProvider.autoDispose<List<Map<String, dynamic>>>((ref) {
+  return ref.watch(adminRepositoryProvider).watchBroadcastAnnouncements();
+});
+
 final adminSessionsProvider =
     StreamProvider.autoDispose<List<ExchangeRequest>>((ref) {
   return ref.watch(adminRepositoryProvider).watchActiveSessions();

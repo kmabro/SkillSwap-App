@@ -35,11 +35,9 @@ void main() {
 
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('No notifications yet'), findsOneWidget);
-    expect(find.text('All (0)'), findsOneWidget);
-    expect(find.text('Unread (0)'), findsOneWidget);
   });
 
-  testWidgets('filters unread notifications and marks all read via menu',
+  testWidgets('displays all notifications and marks all read via menu',
       (tester) async {
     final n1 = AppNotification(
       id: 'n1',
@@ -64,22 +62,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Both should be visible in 'All'
+    // Both should be visible directly in list
     expect(find.text('Alex sent you a swap offer.'), findsOneWidget);
     expect(find.text('Maria rated your session 5 stars.'), findsOneWidget);
-
-    // Switch to 'Unread'
-    await tester.tap(find.text('Unread (1)'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-
-    expect(find.text('Alex sent you a swap offer.'), findsOneWidget);
-    expect(find.text('Maria rated your session 5 stars.'), findsNothing);
-
-    // Switch back to 'All'
-    await tester.tap(find.text('All (2)'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
 
     // Open overflow menu
     await tester.tap(find.byTooltip('Options'));
@@ -93,11 +78,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    // Now switch to 'Unread' filter: should show caught up empty state
-    await tester.tap(find.text('Unread (0)'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text("You're all caught up!"), findsOneWidget);
+    // Notification still visible in list after marking read
+    expect(find.text('Alex sent you a swap offer.'), findsOneWidget);
   });
 
   testWidgets('swipe-to-dismiss removes notification from list',

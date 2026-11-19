@@ -165,7 +165,10 @@ class NotificationsScreen extends ConsumerWidget {
                           if (n.route != null &&
                               n.route!.isNotEmpty &&
                               context.mounted) {
-                            unawaited(context.push(n.route!));
+                            final target = n.route == '/matches'
+                                ? '/explore?tab=matches'
+                                : n.route!;
+                            unawaited(context.push(target));
                           }
                         },
                       ),
@@ -185,6 +188,8 @@ class NotificationsScreen extends ConsumerWidget {
         ? AppTheme.textColor
         : AppTheme.darkText;
     switch (type) {
+      case NotificationType.announcement:
+        return AppTints.brand(brightness);
       case NotificationType.request:
         return AppTints.brand(brightness);
       case NotificationType.completionConfirmation:
@@ -307,6 +312,7 @@ class _NotificationCard extends StatelessWidget {
         NotificationType.completionConfirmation => Icons.task_alt_rounded,
         NotificationType.rating => Icons.star_rounded,
         NotificationType.newMatch => Icons.people_alt_rounded,
+        NotificationType.announcement => Icons.campaign_rounded,
         NotificationType.system => Icons.info_outline_rounded,
       };
 

@@ -18,7 +18,7 @@ class NotificationPrefsController extends Notifier<Set<NotificationType>> {
     NotificationType.request,
     NotificationType.completionConfirmation,
     NotificationType.rating,
-    NotificationType.newMatch,
+    NotificationType.announcement,
   ];
 
   @override

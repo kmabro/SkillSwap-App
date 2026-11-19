@@ -8,7 +8,6 @@ import '../../domain/enums.dart';
 import '../../domain/logic/validators.dart';
 import '../../domain/models/skill.dart';
 import '../firebase/firebase_bootstrap.dart';
-import '../push/push_relay.dart';
 import 'user_repository.dart';
 
 abstract class SkillsRepository {
@@ -137,53 +136,7 @@ class FirebaseSkillsRepository implements SkillsRepository {
             FieldValue.increment(1),
       });
       return userSkill;
-    }).then((userSkill) {
-      // New-match alerts: everyone whose wanted list contains this skill
-      // learns that a teacher just joined. Best-effort and fire-and-forget —
-      // a failed alert must never fail the skill save itself.
-      if (kind == SkillKind.offered) {
-        unawaited(_notifyWanters(uid, userSkill));
-      }
-      return userSkill;
     });
-  }
-
-  Future<void> _notifyWanters(String uid, UserSkill skill) async {
-    try {
-      final wanters = await _db
-          .collection('userSkills')
-          .where('skillId', isEqualTo: skill.skillId)
-          .where('kind', isEqualTo: 'wanted')
-          .limit(50)
-          .get();
-      final batch = _db.batch();
-      for (final d in wanters.docs) {
-        final wanterUid = d.data()['uid'] as String? ?? '';
-        if (wanterUid.isEmpty || wanterUid == uid) continue;
-        batch.set(_db.collection('notifications').doc(), {
-          'uid': wanterUid,
-          'message': 'A new ${skill.displayLabel} teacher just joined '
-              'SkillSwap — check your matches!',
-          'notifType': 'new_match',
-          'route': '/matches',
-          'isRead': false,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-      }
-      await batch.commit();
-      for (final d in wanters.docs) {
-        final wanterUid = d.data()['uid'] as String? ?? '';
-        if (wanterUid.isEmpty || wanterUid == uid) continue;
-        PushRelay.send(
-          toUid: wanterUid,
-          body: 'A new ${skill.displayLabel} teacher just joined '
-              'SkillSwap — check your matches!',
-          route: '/matches',
-        );
-      }
-    } catch (_) {
-      // Alerts are optional sugar.
-    }
   }
 
   @override

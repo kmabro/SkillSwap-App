@@ -11,6 +11,7 @@ import '../../features/auth/screens/verify_email_screen.dart';
 import '../../features/auth/screens/forgot_password_screen.dart';
 import '../../features/admin/screens/admin_activity_logs_screen.dart';
 import '../../features/admin/screens/admin_audit_logs_screen.dart';
+import '../../features/admin/screens/admin_broadcast_screen.dart';
 import '../../features/admin/widgets/admin_gate.dart';
 import '../../features/admin/screens/admin_alerts_screen.dart';
 import '../../features/admin/screens/admin_analytics_screen.dart';
@@ -377,6 +378,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: 'settings',
                 pageBuilder: (context, state) =>
                     _fadePage(const AdminSettingsScreen()),
+              ),
+              GoRoute(
+                path: 'announcements',
+                pageBuilder: (context, state) =>
+                    _fadePage(const AdminBroadcastScreen()),
               ),
             ],
           ),

@@ -159,6 +159,8 @@ class AdminDashboardScreen extends ConsumerWidget {
                     'Browse and moderate submitted exchange reviews', AppTheme.warningColor),
                 ('/admin/settings', Icons.tune_rounded, 'Platform settings',
                     'Toggle registrations, reports, sessions, ratings', AppTheme.primaryColor),
+                ('/admin/announcements', Icons.campaign_rounded, 'Broadcast announcement',
+                    'Send platform updates, maintenance, or notices to all users', AppTheme.primaryColor),
               ].asMap().entries.map(
                     (e) => FadeIn(
                       delay: Duration(milliseconds: 30 * e.key),

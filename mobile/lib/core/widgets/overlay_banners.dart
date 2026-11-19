@@ -81,6 +81,7 @@ class _NotificationBannerHostState extends ConsumerState<NotificationBannerHost>
         NotificationType.completionConfirmation => Icons.check_circle_outline,
         NotificationType.newMatch => Icons.person_add_alt,
         NotificationType.system => Icons.admin_panel_settings_outlined,
+        NotificationType.announcement => Icons.campaign_rounded,
       };
 
   void _onNotifications(List<AppNotification> list) {

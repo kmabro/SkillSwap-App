@@ -520,18 +520,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const Divider(height: 1, indent: 56),
                   SwitchListTile(
                     secondary: _IconPlate(
-                      icon: Icons.auto_awesome_outlined,
+                      icon: Icons.campaign_rounded,
                       color: theme.colorScheme.primary,
                     ),
-                    title: const Text('New-match alerts',
+                    title: const Text('Platform announcements',
                         style: TextStyle(
                             fontSize: 14, fontWeight: FontWeight.w600)),
-                    subtitle: const Text('When peers match your wanted skills',
+                    subtitle: const Text('Updates, maintenance, and platform news',
                         style: TextStyle(fontSize: 11.5)),
-                    value: !mutedNotifs.contains(NotificationType.newMatch),
+                    value: !mutedNotifs.contains(NotificationType.announcement),
                     onChanged: (_) => ref
                         .read(notificationPrefsProvider.notifier)
-                        .toggle(NotificationType.newMatch),
+                        .toggle(NotificationType.announcement),
                   ),
                 ],
               ),
