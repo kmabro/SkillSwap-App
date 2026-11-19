@@ -92,6 +92,9 @@ class WeeklySummaryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final hasActivity =
         totalRequests + totalCompleted + totalRejected > 0;
+    if (!hasActivity) {
+      return const SizedBox.shrink();
+    }
 
     return Padding(
       padding: AppSpacing.page,

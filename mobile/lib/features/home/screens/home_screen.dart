@@ -16,11 +16,10 @@ import '../../../core/widgets/ui_kit.dart';
 import '../../../core/widgets/user_widgets.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/logic/matching_engine.dart';
-import '../../../domain/logic/trust_metrics.dart';
+import '../../../domain/logic/user_ranking.dart';
 import '../../../domain/models/exchange_request.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../../services/repository_providers.dart';
-import '../../discovery/widgets/skill_people_sheet.dart';
 import '../widgets/dashboard_extras.dart';
 import '../widgets/home_suggestions.dart';
 
@@ -38,6 +37,8 @@ class HomeScreen extends ConsumerWidget {
     final incoming = ref.watch(incomingRequestsProvider).value ?? const [];
     final outgoing = ref.watch(outgoingRequestsProvider).value ?? const [];
     final allRequests = [...incoming, ...outgoing];
+    final suggestions =
+        ref.watch(homeSuggestionsProvider).value ?? const <MatchResult>[];
 
     if (me == null) {
       return const Scaffold(body: _HomeBootGate());
@@ -69,21 +70,21 @@ class HomeScreen extends ConsumerWidget {
                 child: _StreakPill(requests: allRequests),
               ),
               const SizedBox(height: 12),
-              const FadeIn(
-                delay: Duration(milliseconds: 160),
-                child: _MatchesBanner(),
-              ),
-              // Top reciprocal matches, one tap to send a request.
-              if (me.offeredCount + me.wantedCount > 0) ...[
-                const SizedBox(height: 16),
+              // Spotlight Match: show suggested matches if available, else show the Matchmaker CTA
+              if (suggestions.isNotEmpty) ...[
                 const FadeIn(
-                  delay: Duration(milliseconds: 210),
+                  delay: Duration(milliseconds: 160),
                   child: HomeMatchSuggestions(),
+                ),
+              ] else ...[
+                const FadeIn(
+                  delay: Duration(milliseconds: 160),
+                  child: _MatchesBanner(),
                 ),
               ],
               const SizedBox(height: 16),
               FadeIn(
-                delay: const Duration(milliseconds: 230),
+                delay: const Duration(milliseconds: 200),
                 child: _DashActions(
                   onLeaderboard: () => context.push('/leaderboard'),
                   onSkills: () => context.push('/profile/skills'),
@@ -91,21 +92,21 @@ class HomeScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               FadeIn(
-                delay: const Duration(milliseconds: 280),
+                delay: const Duration(milliseconds: 240),
                 child:
                     WeeklySummaryCard(requests: allRequests, myUid: me.uid),
               ),
               // Feedback / activity render nothing when empty — they carry
               // their own top spacing so collapsed sections leave no gaps.
               FadeIn(
-                delay: const Duration(milliseconds: 330),
+                delay: const Duration(milliseconds: 280),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: RecentFeedbackCard(myUid: me.uid),
                 ),
               ),
               FadeIn(
-                delay: const Duration(milliseconds: 380),
+                delay: const Duration(milliseconds: 320),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: RecentActivityCard(
@@ -116,13 +117,8 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              const FadeIn(
-                delay: Duration(milliseconds: 430),
-                child: PopularSkillsCard(),
-              ),
-              const SizedBox(height: 16),
               FadeIn(
-                delay: const Duration(milliseconds: 480),
+                delay: const Duration(milliseconds: 360),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -619,8 +615,8 @@ class _QuickStats extends StatelessWidget {
               fallback: '—',
               decimals: 1,
               onTap: () => context.go('/profile'),
-              primaryTint: const Color(0xFFFFB547),
-              secondaryTint: const Color(0xFFFF8A70),
+              primaryTint: const Color(0xFF6B21A8),
+              secondaryTint: const Color(0xFFA855F7),
             ),
           ),
         ],
@@ -927,14 +923,14 @@ class _DashActions extends StatelessWidget {
               onTap: onLeaderboard,
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
               radius: 18,
-              accentGlow: AppTheme.warningColor,
+              accentGlow: AppTheme.primaryColor,
               child: Row(
                 children: [
                   const ThreeDIconPlate(
                     icon: Icons.emoji_events_rounded,
                     size: 34,
-                    primaryColor: Color(0xFFFFB547),
-                    secondaryColor: Color(0xFFFF8A70),
+                    primaryColor: Color(0xFF8B5CF6),
+                    secondaryColor: Color(0xFFC084FC),
                     elevation: 3,
                   ),
                   const SizedBox(width: 10),
@@ -1059,28 +1055,18 @@ class _TopUsers extends ConsumerWidget {
       data: (allUsers) {
         final hidden =
             ref.watch(reportedTargetsProvider).value ?? const <String>{};
-        final users = allUsers.where((u) => !hidden.contains(u.uid)).toList();
-        final qualified = users
-            .map((u) {
-              final completion = ProfileCompletion.percent(
-                hasPhoto: u.hasPhoto,
-                hasBio: u.bio.trim().isNotEmpty,
-                hasLocation: u.location.trim().isNotEmpty,
-                offeredSkillCount: u.offeredCount,
-                wantedSkillCount: u.wantedCount,
-              );
-              final scoring = MatchingEngine.topUserEligibility(
-                profileCompletionPercent: completion,
-                averageRating: u.averageRating,
-                completedExchanges: u.completedExchanges,
-              );
-              return (user: u, scoring: scoring);
-            })
-            .where((entry) => entry.scoring.qualifies)
-            .toList()
-          ..sort((a, b) =>
-              b.scoring.displayScore.compareTo(a.scoring.displayScore));
-        if (qualified.isEmpty) {
+        final myUid = ref.watch(currentUidProvider);
+        final seen = <String>{};
+        final users = allUsers
+            .where((u) =>
+                u.uid != myUid &&
+                !hidden.contains(u.uid) &&
+                seen.add(u.uid))
+            .toList();
+        final rankedUsers =
+            UserRanking.sort(users, CommunitySortOption.recommended);
+
+        if (rankedUsers.isEmpty) {
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
             child: PressableScale(
@@ -1096,15 +1082,15 @@ class _TopUsers extends ConsumerWidget {
                   children: [
                     const ThreeDIconPlate(
                       icon: Icons.emoji_events_rounded,
-                      primaryColor: Color(0xFFFFB547),
-                      secondaryColor: Color(0xFFFF8A70),
+                      primaryColor: AppTheme.primaryColor,
+                      secondaryColor: AppTheme.secondaryColor,
                       size: 28,
                       elevation: 1,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Be the first to rank on the leaderboard!',
+                        'Explore community leaderboard',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -1121,7 +1107,7 @@ class _TopUsers extends ConsumerWidget {
             ),
           );
         }
-        final shown = qualified.take(8).toList();
+        final shown = rankedUsers.take(8).toList();
         return SizedBox(
           height: 164,
           child: ListView.separated(
@@ -1130,7 +1116,7 @@ class _TopUsers extends ConsumerWidget {
             itemCount: shown.length,
             separatorBuilder: (_, __) => const SizedBox(width: 10),
             itemBuilder: (context, i) =>
-                _TopUserCard(user: shown[i].user, rank: i + 1),
+                _TopUserCard(user: shown[i], rank: i + 1),
           ),
         );
       },
