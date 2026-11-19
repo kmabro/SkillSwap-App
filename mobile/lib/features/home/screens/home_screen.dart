@@ -1352,7 +1352,10 @@ class _CommunityPillarsSection extends StatelessWidget {
                       ),
                       elevation: 2,
                     ),
-                    onPressed: () => context.go('/explore'),
+                    onPressed: () {
+                      Haptics.selection();
+                      context.go('/explore?tab=community');
+                    },
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
