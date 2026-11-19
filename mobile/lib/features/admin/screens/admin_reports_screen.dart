@@ -21,6 +21,8 @@ class AdminReportsScreen extends ConsumerWidget {
     Future<void> act(String id, String action) async {
       try {
         await repo.reportAction(id, action);
+        ref.invalidate(adminReportsProvider);
+        ref.invalidate(adminStatsProvider);
         if (context.mounted) showAppMessage(context, 'Done.');
       } catch (e) {
         if (context.mounted) showAppError(context, e);

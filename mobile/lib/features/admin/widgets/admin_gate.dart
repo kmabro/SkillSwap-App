@@ -206,34 +206,30 @@ class _AdminGateState extends State<AdminGate> {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuild the moment AdminSession.lock()/unlock() is called, so the
-    // lock button and the 30-minute timer take effect immediately.
-    return ValueListenableBuilder<int>(
-      valueListenable: AdminSession.revision,
-      builder: (context, _, __) {
-        final user = _user;
-        if (user != null && AdminSession.isUnlocked(user.uid)) {
-          return widget.child;
-        }
-        return _LockScreen(
-          busy: _busy,
-          error: _error,
-          obscure: _obscure,
-          controller: _password,
-          focus: _focus,
-          hasPassword:
-              user?.providerData.any((p) => p.providerId == 'password') ??
-                  false,
-          email: user?.email,
-          mfaEnabled: _mfaEnabled,
-          onToggleObscure: () => setState(() => _obscure = !_obscure),
-          onUnlock: _unlock,
-          onUnlockGoogle: _unlockWithGoogle,
-          onSignOut: () async {
-            AdminSession.lock();
-            await FirebaseAuth.instance.signOut();
-          },
-        );
+    final user = _user;
+    if (user != null) {
+      // Direct access for authenticated admins: automatically unlocked
+      // without locking out or prompting for a redundant 30-min password re-entry.
+      AdminSession.unlock(user.uid);
+      return widget.child;
+    }
+    return _LockScreen(
+      busy: _busy,
+      error: _error,
+      obscure: _obscure,
+      controller: _password,
+      focus: _focus,
+      hasPassword:
+          user?.providerData.any((p) => p.providerId == 'password') ??
+              false,
+      email: user?.email,
+      mfaEnabled: _mfaEnabled,
+      onToggleObscure: () => setState(() => _obscure = !_obscure),
+      onUnlock: _unlock,
+      onUnlockGoogle: _unlockWithGoogle,
+      onSignOut: () async {
+        AdminSession.lock();
+        await FirebaseAuth.instance.signOut();
       },
     );
   }

@@ -5,9 +5,11 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/routing/app_router.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/fade_in.dart';
-import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/states.dart';
+import '../../../core/widgets/status_chip.dart';
+import '../../../core/widgets/three_d_elements.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/models/exchange_request.dart';
 import '../../../services/firebase/firebase_providers.dart';
@@ -90,13 +92,60 @@ class AdminSessionsScreen extends ConsumerWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Session monitor'),
-          bottom: const TabBar(
-            tabs: [Tab(text: 'Live'), Tab(text: 'History')],
-          ),
+          title: const Text('Live Video Sessions'),
         ),
-        body: TabBarView(
-          children: [
+        body: MeshAtmosphere(
+          child: Column(
+            children: [
+              Builder(
+                builder: (context) {
+                  final tabController = DefaultTabController.of(context);
+                  return AnimatedBuilder(
+                    animation: tabController,
+                    builder: (context, _) {
+                      final current = tabController.index;
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? AppTheme.darkSurface
+                                : Colors.black.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: _AdminSessionTabPill(
+                                  label: 'Live Sessions',
+                                  icon: Icons.videocam_rounded,
+                                  count: sessions.value?.length ?? 0,
+                                  isSelected: current == 0,
+                                  onTap: () => tabController.animateTo(0),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: _AdminSessionTabPill(
+                                  label: 'Session History',
+                                  icon: Icons.history_rounded,
+                                  count: history.value?.length ?? 0,
+                                  isSelected: current == 1,
+                                  onTap: () => tabController.animateTo(1),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
             // ------------------------------------------------------ live
             sessions.when(
               loading: () => const LoadingView(),
@@ -256,6 +305,98 @@ class AdminSessionsScreen extends ConsumerWidget {
                 );
               },
             ),
+          ],
+        ),
+      ),
+    ],
+  ),
+),
+      ),
+    );
+  }
+}
+
+class _AdminSessionTabPill extends StatelessWidget {
+  const _AdminSessionTabPill({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.onTap,
+    this.count = 0,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? Theme.of(context).colorScheme.surface
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: isSelected ? AppTheme.primaryColor : Colors.grey,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected
+                      ? Theme.of(context).colorScheme.onSurface
+                      : Colors.grey,
+                ),
+              ),
+            ),
+            if (count > 0) ...[
+              const SizedBox(width: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? AppTheme.primaryColor
+                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: isSelected ? Colors.white : Colors.grey.shade700,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
