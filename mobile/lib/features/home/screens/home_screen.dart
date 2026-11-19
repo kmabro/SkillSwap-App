@@ -367,7 +367,7 @@ class _HeroHeader extends ConsumerWidget {
                       ),
                       const SizedBox(width: 10),
                       _HeaderAction(
-                        tooltip: 'SkillSwap Assistant',
+                        tooltip: 'Skilly (AI Assistant)',
                         icon: Icons.smart_toy_outlined,
                         onTap: () => context.push('/assistant'),
                       ),

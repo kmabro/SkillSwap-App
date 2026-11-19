@@ -60,7 +60,7 @@ void main() {
     final messages = body['messages'] as List;
     expect(messages.first['role'], 'system');
     expect(messages.first['content'],
-        contains('You are SkillSwap AI assistant'));
+        contains('You are Skilly'));
     expect(messages.first['content'], contains('Never invent features'));
     expect(messages.last['role'], 'user');
     expect(messages.last['content'], 'How do matches work?');
