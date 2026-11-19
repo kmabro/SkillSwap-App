@@ -16,20 +16,11 @@ import '../../../domain/enums.dart';
 import '../../../domain/models/app_notification.dart';
 import '../../../services/repository_providers.dart';
 
-enum _NotificationFilter { all, unread }
-
-class NotificationsScreen extends ConsumerStatefulWidget {
+class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
   @override
-  ConsumerState<NotificationsScreen> createState() => _NotificationsScreenState();
-}
-
-class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
-  _NotificationFilter _filter = _NotificationFilter.all;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final notificationsAsync = ref.watch(notificationsProvider);
     final repo = ref.watch(notificationsRepositoryProvider);
     final uid = ref.watch(currentUidProvider);
@@ -81,29 +72,37 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 }
               }
             },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'read_all',
-                child: Row(
-                  children: [
-                    Icon(Icons.done_all_rounded, size: 18),
-                    SizedBox(width: 10),
-                    Text('Mark all as read'),
-                  ],
+            itemBuilder: (context) {
+              final list = notificationsAsync.value ?? const [];
+              final hasUnread = list.any((n) => !n.isRead);
+              final hasAny = list.isNotEmpty;
+              return [
+                PopupMenuItem(
+                  value: 'read_all',
+                  enabled: hasUnread,
+                  child: const Row(
+                    children: [
+                      Icon(Icons.done_all_rounded, size: 18),
+                      SizedBox(width: 10),
+                      Text('Mark all as read'),
+                    ],
+                  ),
                 ),
-              ),
-              PopupMenuItem(
-                value: 'clear_all',
-                child: Row(
-                  children: [
-                    Icon(Icons.delete_sweep_rounded, size: 18, color: theme.colorScheme.error),
-                    const SizedBox(width: 10),
-                    Text('Clear all notifications',
-                        style: TextStyle(color: theme.colorScheme.error)),
-                  ],
+                PopupMenuItem(
+                  value: 'clear_all',
+                  enabled: hasAny,
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_sweep_rounded,
+                          size: 18, color: theme.colorScheme.error),
+                      const SizedBox(width: 10),
+                      Text('Clear all notifications',
+                          style: TextStyle(color: theme.colorScheme.error)),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ];
+            },
           ),
         ],
       ),
@@ -112,121 +111,68 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           loading: () => const SkeletonList(),
           error: (e, _) => ErrorView(error: e),
           data: (allList) {
-            final unreadCount = allList.where((n) => !n.isRead).length;
-            final filtered = _filter == _NotificationFilter.all
-                ? allList
-                : allList.where((n) => !n.isRead).toList();
-
-            return Column(
-              children: [
-                // Filter pill tabs: All vs Unread
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
-                  child: Row(
-                    children: [
-                      FilterChip(
-                        label: Text('All (${allList.length})'),
-                        selected: _filter == _NotificationFilter.all,
-                        onSelected: (_) =>
-                            setState(() => _filter = _NotificationFilter.all),
-                      ),
-                      const SizedBox(width: 8),
-                      FilterChip(
-                        label: Text('Unread ($unreadCount)'),
-                        selected: _filter == _NotificationFilter.unread,
-                        onSelected: (_) =>
-                            setState(() => _filter = _NotificationFilter.unread),
-                      ),
-                      const Spacer(),
-                      if (unreadCount > 0)
-                        TextButton.icon(
-                          style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          onPressed: uid == null
-                              ? null
-                              : () async {
-                                  Haptics.selection();
-                                  await repo.markAllRead(uid);
-                                },
-                          icon: const Icon(Icons.done_all_rounded, size: 16),
-                          label: const Text('Mark read', style: TextStyle(fontSize: 12)),
-                        ),
-                    ],
+            if (allList.isEmpty) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 24),
+                  child: EmptyState(
+                    icon: Icons.notifications_none_rounded,
+                    title: 'No notifications yet',
+                    message:
+                        'Swap proposals, exchange updates, and reviews will appear here.',
                   ),
                 ),
-                const Divider(height: 12),
-                Expanded(
-                  child: filtered.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            child: _filter == _NotificationFilter.unread
-                                ? const EmptyState(
-                                    icon: Icons.mark_email_read_outlined,
-                                    title: "You're all caught up!",
-                                    message: 'No unread notifications right now.',
-                                  )
-                                : const EmptyState(
-                                    icon: Icons.notifications_none_rounded,
-                                    title: 'No notifications yet',
-                                    message:
-                                        'Swap proposals, exchange updates, and reviews will appear here.',
-                                  ),
-                          ),
-                        )
-                      : RefreshIndicator(
-                          onRefresh: () async => ref.refresh(notificationsProvider),
-                          child: ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                            itemCount: filtered.length,
-                            itemBuilder: (context, i) {
-                              final n = filtered[i];
-                              final tint = _typeTint(n.type, theme.brightness);
-                              return FadeIn(
-                                delay: Duration(milliseconds: 20 * (i % 8)),
-                                child: Dismissible(
-                                  key: ValueKey(n.id),
-                                  direction: DismissDirection.endToStart,
-                                  background: Container(
-                                    alignment: Alignment.centerRight,
-                                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                                    margin: const EdgeInsets.symmetric(vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: theme.colorScheme.error,
-                                      borderRadius: BorderRadius.circular(18),
-                                    ),
-                                    child: const Icon(
-                                      Icons.delete_outline_rounded,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  onDismissed: (_) {
-                                    Haptics.light();
-                                    unawaited(repo.deleteNotification(n.id));
-                                  },
-                                  child: _NotificationCard(
-                                    notification: n,
-                                    tint: tint,
-                                    onTap: () async {
-                                      if (uid != null && !n.isRead) {
-                                        await repo.markRead(uid, n.id);
-                                      }
-                                      if (n.route != null &&
-                                          n.route!.isNotEmpty &&
-                                          context.mounted) {
-                                        unawaited(context.push(n.route!));
-                                      }
-                                    },
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+              );
+            }
+
+            return RefreshIndicator(
+              onRefresh: () async => ref.refresh(notificationsProvider),
+              child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                itemCount: allList.length,
+                itemBuilder: (context, i) {
+                  final n = allList[i];
+                  final tint = _typeTint(n.type, theme.brightness);
+                  return FadeIn(
+                    delay: Duration(milliseconds: 20 * (i % 8)),
+                    child: Dismissible(
+                      key: ValueKey(n.id),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.error,
+                          borderRadius: BorderRadius.circular(18),
                         ),
-                ),
-              ],
+                        child: const Icon(
+                          Icons.delete_outline_rounded,
+                          color: Colors.white,
+                        ),
+                      ),
+                      onDismissed: (_) {
+                        Haptics.light();
+                        unawaited(repo.deleteNotification(n.id));
+                      },
+                      child: _NotificationCard(
+                        notification: n,
+                        tint: tint,
+                        onTap: () async {
+                          if (uid != null && !n.isRead) {
+                            await repo.markRead(uid, n.id);
+                          }
+                          if (n.route != null &&
+                              n.route!.isNotEmpty &&
+                              context.mounted) {
+                            unawaited(context.push(n.route!));
+                          }
+                        },
+                      ),
+                    ),
+                  );
+                },
+              ),
             );
           },
         ),
