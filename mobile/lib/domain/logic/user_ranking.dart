@@ -48,6 +48,9 @@ class UserRanking {
       hasLocation: profile.location.trim().isNotEmpty,
       offeredSkillCount: profile.offeredCount,
       wantedSkillCount: profile.wantedCount,
+      hasLanguages: profile.languages.isNotEmpty,
+      hasSessionPreferences: profile.preferredDays.isNotEmpty ||
+          profile.preferredTimes.isNotEmpty,
     );
     final completionScore = (completion / 100.0) * 15.0;
 

@@ -16,10 +16,12 @@ import '../../../core/widgets/ui_kit.dart';
 import '../../../core/widgets/user_widgets.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/logic/matching_engine.dart';
+import '../../../domain/logic/trust_metrics.dart';
 import '../../../domain/logic/user_ranking.dart';
 import '../../../domain/models/exchange_request.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../../services/repository_providers.dart';
+import '../../profile/widgets/saved_people.dart';
 import '../widgets/dashboard_extras.dart';
 import '../widgets/home_suggestions.dart';
 
@@ -66,6 +68,11 @@ class HomeScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               FadeIn(
+                delay: const Duration(milliseconds: 110),
+                child: _HomeProfileCompletionCard(profile: me),
+              ),
+              const SizedBox(height: 10),
+              FadeIn(
                 delay: const Duration(milliseconds: 130),
                 child: _StreakPill(requests: allRequests),
               ),
@@ -83,12 +90,9 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: 16),
-              FadeIn(
-                delay: const Duration(milliseconds: 200),
-                child: _DashActions(
-                  onLeaderboard: () => context.push('/leaderboard'),
-                  onSkills: () => context.push('/profile/skills'),
-                ),
+              const FadeIn(
+                delay: Duration(milliseconds: 200),
+                child: _DashActions(),
               ),
               const SizedBox(height: 16),
               FadeIn(
@@ -132,6 +136,16 @@ class HomeScreen extends ConsumerWidget {
                     const _TopUsers(),
                   ],
                 ),
+              ),
+              const SizedBox(height: 18),
+              const FadeIn(
+                delay: Duration(milliseconds: 400),
+                child: _WhySkillSwapSection(),
+              ),
+              const SizedBox(height: 16),
+              const FadeIn(
+                delay: Duration(milliseconds: 440),
+                child: _StartSwappingBanner(),
               ),
             ],
           ),
@@ -902,15 +916,12 @@ class _HomeCta extends StatelessWidget {
 
 // ─────────────────────────────────────────────────────── quick actions ──
 
-/// Leaderboard / My skills — twin modern Bento action buttons with 3D icons.
-class _DashActions extends StatelessWidget {
-  const _DashActions({required this.onLeaderboard, required this.onSkills});
-
-  final VoidCallback onLeaderboard;
-  final VoidCallback onSkills;
+/// My skills / Saved peers — twin modern Bento action buttons with 3D icons.
+class _DashActions extends ConsumerWidget {
+  const _DashActions();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -920,64 +931,14 @@ class _DashActions extends StatelessWidget {
         children: [
           Expanded(
             child: BentoCard(
-              onTap: onLeaderboard,
+              onTap: () => context.push('/profile/skills'),
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
               radius: 18,
               accentGlow: AppTheme.primaryColor,
               child: Row(
                 children: [
                   const ThreeDIconPlate(
-                    icon: Icons.emoji_events_rounded,
-                    size: 34,
-                    primaryColor: Color(0xFF8B5CF6),
-                    secondaryColor: Color(0xFFC084FC),
-                    elevation: 3,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Leaderboard',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          'Top exchangers',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.60 : 0.50),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: BentoCard(
-              onTap: onSkills,
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-              radius: 18,
-              accentGlow: AppTheme.primaryColor,
-              child: Row(
-                children: [
-                  const ThreeDIconPlate(
-                    icon: Icons.auto_stories_rounded,
+                    icon: Icons.school_rounded,
                     size: 34,
                     primaryColor: AppTheme.primaryColor,
                     secondaryColor: AppTheme.secondaryColor,
@@ -1002,7 +963,59 @@ class _DashActions extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.60 : 0.50),
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: isDark ? 0.60 : 0.50),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: BentoCard(
+              onTap: () => showSavedPeopleSheet(context, ref),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+              radius: 18,
+              accentGlow: AppTheme.primaryColor,
+              child: Row(
+                children: [
+                  const ThreeDIconPlate(
+                    icon: Icons.bookmark_rounded,
+                    size: 34,
+                    primaryColor: Color(0xFF8B5CF6),
+                    secondaryColor: Color(0xFFC084FC),
+                    elevation: 3,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Saved peers',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          'Quick bookmarks',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: isDark ? 0.60 : 0.50),
                           ),
                         ),
                       ],
@@ -1271,6 +1284,338 @@ class _TopUserCard extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ────────────────────────────────────────────────── profile completion ──
+
+class _HomeProfileCompletionCard extends StatelessWidget {
+  const _HomeProfileCompletionCard({required this.profile});
+
+  final UserProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final completion = ProfileCompletion.percent(
+      hasPhoto: profile.hasPhoto,
+      hasBio: profile.bio.trim().isNotEmpty,
+      hasLocation: profile.location.trim().isNotEmpty,
+      offeredSkillCount: profile.offeredCount,
+      wantedSkillCount: profile.wantedCount,
+      hasLanguages: profile.languages.isNotEmpty,
+      hasSessionPreferences: profile.preferredDays.isNotEmpty ||
+          profile.preferredTimes.isNotEmpty,
+    );
+
+    if (completion >= 100) return const SizedBox.shrink();
+
+    // Suggest the next easiest missing step
+    final String nextTip;
+    final String nextRoute;
+    if (!profile.hasPhoto) {
+      nextTip = 'Add a profile photo (+20%)';
+      nextRoute = '/profile/edit';
+    } else if (profile.bio.trim().isEmpty) {
+      nextTip = 'Write a short bio (+20%)';
+      nextRoute = '/profile/edit';
+    } else if (profile.offeredCount == 0) {
+      nextTip = 'Add a skill you can teach (+15%)';
+      nextRoute = '/profile/skills';
+    } else if (profile.wantedCount == 0) {
+      nextTip = 'Add a skill you want to learn (+15%)';
+      nextRoute = '/profile/skills';
+    } else if (profile.location.trim().isEmpty) {
+      nextTip = 'Add your location (+10%)';
+      nextRoute = '/profile/edit';
+    } else if (profile.languages.isEmpty) {
+      nextTip = 'Add languages you speak (+10%)';
+      nextRoute = '/profile/edit';
+    } else {
+      nextTip = 'Set your session schedule preferences (+10%)';
+      nextRoute = '/profile/edit';
+    }
+
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: BentoCard(
+        onTap: () => context.push(nextRoute),
+        padding: const EdgeInsets.all(14),
+        radius: 18,
+        accentGlow: AppTheme.primaryColor,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Profile completion',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ),
+                Text(
+                  '$completion%',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.primaryColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: completion / 100,
+                minHeight: 6,
+                backgroundColor: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : AppTheme.primaryColor.withValues(alpha: 0.10),
+                valueColor:
+                    const AlwaysStoppedAnimation<Color>(AppTheme.primaryColor),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(Icons.bolt_rounded, size: 14, color: Colors.amber[700]),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    nextTip,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color:
+                          theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                    ),
+                  ),
+                ),
+                const Text(
+                  'Complete',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.primaryColor,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 11,
+                  color: AppTheme.primaryColor,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ──────────────────────────────────────────────────────── why skillswap ──
+
+class _WhySkillSwapSection extends StatelessWidget {
+  const _WhySkillSwapSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: BentoCard(
+        padding: const EdgeInsets.all(16),
+        radius: 22,
+        accentGlow: AppTheme.primaryColor,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const ThreeDIconPlate(
+                  icon: Icons.lightbulb_rounded,
+                  size: 30,
+                  primaryColor: AppTheme.primaryColor,
+                  secondaryColor: AppTheme.secondaryColor,
+                  elevation: 2,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'Why SkillSwap?',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            const _BenefitTile(
+              icon: Icons.money_off_csred_rounded,
+              title: 'No Money Required',
+              description: 'Swap skills directly without financial barriers.',
+            ),
+            const SizedBox(height: 12),
+            const _BenefitTile(
+              icon: Icons.group_rounded,
+              title: 'Learn from Real People',
+              description:
+                  'Get practical knowledge from peers and professionals.',
+            ),
+            const SizedBox(height: 12),
+            const _BenefitTile(
+              icon: Icons.diversity_3_rounded,
+              title: 'Build Community',
+              description:
+                  'Grow trusted connections through helpful exchanges.',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BenefitTile extends StatelessWidget {
+  const _BenefitTile({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: AppTheme.primaryColor.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 17, color: AppTheme.primaryColor),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.1,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                description,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.3,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ────────────────────────────────────────── start swapping banner ──
+
+class _StartSwappingBanner extends StatelessWidget {
+  const _StartSwappingBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [
+              Color(0xFF6510B8),
+              Color(0xFF821DD6),
+              Color(0xFFA020F0),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: AppTheme.primaryColor.withValues(alpha: 0.30),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Start Swapping Skills Today',
+              style: TextStyle(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+                letterSpacing: -0.2,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Join the community and turn your skills into opportunities.',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.white.withValues(alpha: 0.88),
+                height: 1.3,
+              ),
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: AppTheme.primaryColor,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              onPressed: () => context.go('/explore'),
+              icon: const Icon(Icons.explore_rounded, size: 16),
+              label: const Text(
+                'Explore Community',
+                style:
+                    TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+              ),
             ),
           ],
         ),

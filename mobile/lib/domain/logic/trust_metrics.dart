@@ -79,8 +79,8 @@ class Presence {
   }
 }
 
-/// Profile completion weights (web compute_profile_completion):
-/// image 25 + bio 25 + location 15 + offered 20 + wanted 15 = 100.
+/// Profile completion weights:
+/// photo 20 + bio 20 + offered 15 + wanted 15 + location 10 + languages 10 + session preferences 10 = 100.
 class ProfileCompletion {
   const ProfileCompletion._();
 
@@ -90,13 +90,17 @@ class ProfileCompletion {
     required bool hasLocation,
     required int offeredSkillCount,
     required int wantedSkillCount,
+    bool hasLanguages = false,
+    bool hasSessionPreferences = false,
   }) {
     var score = 0;
-    if (hasPhoto) score += 25;
-    if (hasBio) score += 25;
-    if (hasLocation) score += 15;
-    if (offeredSkillCount > 0) score += 20;
+    if (hasPhoto) score += 20;
+    if (hasBio) score += 20;
+    if (offeredSkillCount > 0) score += 15;
     if (wantedSkillCount > 0) score += 15;
+    if (hasLocation) score += 10;
+    if (hasLanguages) score += 10;
+    if (hasSessionPreferences) score += 10;
     return score;
   }
 }

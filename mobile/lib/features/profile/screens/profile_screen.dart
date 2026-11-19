@@ -88,6 +88,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       hasLocation: profile.location.trim().isNotEmpty,
       offeredSkillCount: profile.offeredCount,
       wantedSkillCount: profile.wantedCount,
+      hasLanguages: profile.languages.isNotEmpty,
+      hasSessionPreferences: profile.preferredDays.isNotEmpty ||
+          profile.preferredTimes.isNotEmpty,
     );
 
     return Scaffold(

@@ -134,7 +134,8 @@ void main() {
       );
     });
 
-    test('weights: photo 25 + bio 25 + location 15 + offered 20 + wanted 15',
+    test(
+        'weights: photo 20 + bio 20 + offered 15 + wanted 15 + location 10 + languages 10 + session preferences 10',
         () {
       expect(
         ProfileCompletion.percent(
@@ -143,6 +144,8 @@ void main() {
           hasLocation: true,
           offeredSkillCount: 1,
           wantedSkillCount: 1,
+          hasLanguages: true,
+          hasSessionPreferences: true,
         ),
         100,
       );
@@ -154,7 +157,7 @@ void main() {
           offeredSkillCount: 0,
           wantedSkillCount: 7, // only presence matters, not count
         ),
-        40,
+        35, // 20 photo + 15 wanted
       );
     });
   });
