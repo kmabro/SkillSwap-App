@@ -7,11 +7,11 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/branded_loader.dart';
 import '../../../core/widgets/three_d_elements.dart';
 import '../../../core/widgets/user_widgets.dart';
+import '../../../domain/logic/user_ranking.dart';
 import '../../../domain/models/skill.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../../services/firebase/firebase_providers.dart';
 import '../../../services/repository_providers.dart';
-import '../../requests/widgets/swap_proposal_sheet.dart';
 
 /// Bottom sheet listing both the people who OFFER a skill (teachers) and
 /// people who WANT to learn it (learners).
@@ -22,7 +22,6 @@ Future<void> showSkillPeopleSheet(
   String initialKind = 'offered',
 }) async {
   final db = ref.read(firebaseBootstrapProvider).firestore;
-  final myUid = ref.read(currentUidProvider);
   final hidden = ref.read(reportedTargetsProvider).value ?? const <String>{};
 
   // Fetch both teachers and learners in parallel
@@ -47,13 +46,13 @@ Future<void> showSkillPeopleSheet(
     final list = <UserProfile>[];
     for (final link in links) {
       final uid = link.data()['uid'] as String? ?? '';
-      if (uid.isEmpty || uid == myUid || hidden.contains(uid)) continue;
+      if (uid.isEmpty || hidden.contains(uid)) continue;
       final doc = await db.collection('users').doc(uid).get();
       if (doc.exists && doc.data()?['isBlocked'] != true) {
         list.add(UserProfile.fromFirestore(doc.id, doc.data()!));
       }
     }
-    return list;
+    return UserRanking.sort(list, CommunitySortOption.recommended);
   }
 
   final teachers = await loadProfiles(offeredLinks);
@@ -245,6 +244,8 @@ class _SkillPeopleSheetDialogState extends State<_SkillPeopleSheetDialog> {
                       itemBuilder: (context, index) {
                         final p = currentList[index];
                         final theme = Theme.of(context);
+                        final myUid = widget.ref.read(currentUidProvider);
+                        final isMe = p.uid == myUid;
                         return Container(
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.symmetric(
@@ -262,7 +263,11 @@ class _SkillPeopleSheetDialogState extends State<_SkillPeopleSheetDialog> {
                                   Navigator.pop(context);
                                   context.push('/users/${p.uid}');
                                 },
-                                child: UserAvatar(profile: p, radius: 21, showOnlineDot: true),
+                                child: UserAvatar(
+                                  profile: p,
+                                  radius: 21,
+                                  showOnlineDot: !isMe,
+                                ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -317,46 +322,48 @@ class _SkillPeopleSheetDialogState extends State<_SkillPeopleSheetDialog> {
                                   ),
                                 ),
                               ),
-                              FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
+                              if (isMe)
+                                Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 9, vertical: 6),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(9)),
-                                  backgroundColor: AppTheme.primaryColor,
-                                ),
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                  showSwapProposalSheet(
-                                    context,
-                                    widget.ref,
-                                    p,
-                                    preselectedTheirSkillId:
-                                        isTeachers ? widget.skill.id : null,
-                                    preselectedMySkillId:
-                                        !isTeachers ? widget.skill.id : null,
-                                  );
-                                },
-                                icon: const Icon(Icons.swap_horiz_rounded,
-                                    size: 14),
-                                label: const Text('Swap',
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: theme
+                                        .colorScheme.primaryContainer,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    'You',
                                     style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700)),
-                              ),
-                              const SizedBox(width: 6),
-                              IconButton(
-                                icon: const Icon(
-                                    Icons.chat_bubble_outline_rounded,
-                                    size: 18),
-                                visualDensity: VisualDensity.compact,
-                                tooltip: 'Chat',
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                  context.push('/chat/${p.uid}');
-                                },
-                              ),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: theme
+                                          .colorScheme.onPrimaryContainer,
+                                    ),
+                                  ),
+                                )
+                              else
+                                FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 6),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(10)),
+                                    backgroundColor: AppTheme.primaryColor,
+                                  ),
+                                  onPressed: () {
+                                    Navigator.pop(context);
+                                    context.push('/chat/${p.uid}');
+                                  },
+                                  icon: const Icon(
+                                      Icons.chat_bubble_outline_rounded,
+                                      size: 14),
+                                  label: const Text('Chat',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700)),
+                                ),
                             ],
                           ),
                         );

@@ -10,7 +10,6 @@ import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/branded_loader.dart';
 import '../../../core/widgets/fade_in.dart';
-import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/states.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../../core/widgets/user_widgets.dart';
@@ -20,7 +19,6 @@ import '../../../domain/models/skill.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../../services/repository_providers.dart';
 import '../../chat/screens/inbox_screen.dart' show userProfileProvider;
-import '../../requests/widgets/swap_proposal_sheet.dart';
 import '../widgets/endorsements_section.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/report_block_sheet.dart';
@@ -149,6 +147,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             profile: profile,
             trust: trust,
             dynamicRating: dynamicRating,
+            isSelf: isMe,
           )),
           if (isMe) ...[
             const SizedBox(height: 14),
@@ -233,32 +232,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             const SizedBox(height: 24),
             Padding(
               padding: AppSpacing.page,
-              child: Column(
-                children: [
-                  GradientButton(
-                    label: 'Propose Skill Swap',
-                    icon: Icons.swap_horiz_rounded,
-                    onPressed: () => showSwapProposalSheet(context, ref, profile),
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  backgroundColor: AppTheme.primaryColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                      ),
-                    ),
-                    icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
-                    label: Text(
-                      'Message ${profile.name.split(' ').first}',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    onPressed: () => context.push('/chat/$uid'),
-                  ),
-                ],
+                ),
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
+                label: Text(
+                  'Message ${profile.name.split(' ').first}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                ),
+                onPressed: () => context.push('/chat/$uid'),
               ),
             ),
           ],
@@ -284,15 +271,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  hasBio ? profile.bio : 'No bio yet.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    height: 1.5,
-                    color: hasBio
-                        ? null
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                if (hasBio)
+                  Text(
+                    profile.bio,
+                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+                  )
+                else
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.edit_note_rounded,
+                            size: 32,
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.35),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            isMe
+                                ? 'No bio added yet.\nTap Edit profile to share about yourself.'
+                                : 'No bio added yet.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.5),
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
                 if (profile.location.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Row(

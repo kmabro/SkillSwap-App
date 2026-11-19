@@ -46,8 +46,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   // Community filters & sorting
   CommunitySortOption _selectedSort = CommunitySortOption.recommended;
   bool _onlineOnly = false;
-  bool _availableOnly = false;
-  bool _minRating4 = false;
 
   @override
   void initState() {
@@ -390,7 +388,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   // ──────────────────────────────────────────────────────── TAB 1: CATALOG SKILLS ──
 
   Widget _buildCatalogView(BuildContext context, List<Skill> catalog) {
-    final categories = catalog.map((s) => s.category).toSet().toList()..sort();
+    final categories = catalog
+        .map((s) => s.category)
+        .where((c) => c.trim().isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
 
     final filtered = _selectedCategory == null
         ? catalog
@@ -399,104 +402,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 🔥 Trending & In-Demand Radar Bar
-        Consumer(
-          builder: (context, ref, _) {
-            final radarAsync = ref.watch(demandRadarProvider);
-            return radarAsync.when(
-              data: (radar) {
-                if (radar.isEmpty) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.local_fire_department_rounded,
-                              size: 15, color: Colors.deepOrange),
-                          SizedBox(width: 4),
-                          Text(
-                            'TRENDING & IN-DEMAND',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.6,
-                              color: Colors.deepOrange,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (final item in radar)
-                              GestureDetector(
-                                onTap: () {
-                                  _search.text = item.$1;
-                                  _runSearch();
-                                },
-                                child: Container(
-                                  margin: const EdgeInsets.only(right: 6),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 9, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: Colors.deepOrange
-                                        .withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
-                                      color: Colors.deepOrange
-                                          .withValues(alpha: 0.25),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Text('🔥 ',
-                                          style: TextStyle(fontSize: 11)),
-                                      Text(
-                                        Validators.formatSkillDisplayName(
-                                            item.$1),
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        '· ${item.$2} learners',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurface
-                                              .withValues(alpha: 0.55),
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-              loading: () => const SizedBox.shrink(),
-              error: (_, __) => const SizedBox.shrink(),
-            );
-          },
-        ),
-
         // Horizontal Category Filter Bar
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Row(
             children: [
               _CategoryChip(
@@ -635,17 +544,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         if (_onlineOnly) {
           list = list.where((u) => u.isOnline).toList();
         }
-        if (_availableOnly) {
-          list = list
-              .where((u) =>
-                  u.availabilityStatus == AvailabilityStatus.available)
-              .toList();
-        }
-        if (_minRating4) {
-          list = list
-              .where((u) => (u.averageRating ?? 0.0) >= 4.0)
-              .toList();
-        }
 
         // Apply dynamic composite sorting
         list = UserRanking.sort(list, _selectedSort);
@@ -679,32 +577,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                         style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                     selected: _onlineOnly,
                     onSelected: (v) => setState(() => _onlineOnly = v),
-                    showCheckmark: false,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  const SizedBox(width: 6),
-
-                  // Filter: Available
-                  FilterChip(
-                    avatar: const Icon(Icons.check_circle_outline_rounded,
-                        size: 13, color: Colors.green),
-                    label: const Text('Available',
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                    selected: _availableOnly,
-                    onSelected: (v) => setState(() => _availableOnly = v),
-                    showCheckmark: false,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  const SizedBox(width: 6),
-
-                  // Filter: 4.0+ Stars
-                  FilterChip(
-                    avatar: const Icon(Icons.star_rounded,
-                        size: 14, color: Colors.amber),
-                    label: const Text('4.0+ ★',
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                    selected: _minRating4,
-                    onSelected: (v) => setState(() => _minRating4 = v),
                     showCheckmark: false,
                     visualDensity: VisualDensity.compact,
                   ),
@@ -745,8 +617,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                               onPressed: () {
                                 setState(() {
                                   _onlineOnly = false;
-                                  _availableOnly = false;
-                                  _minRating4 = false;
                                   _selectedSort =
                                       CommunitySortOption.recommended;
                                 });
@@ -1354,49 +1224,28 @@ class _ExploreUserCard extends ConsumerWidget {
               ),
           ],
 
-          const SizedBox(height: 9),
+          const SizedBox(height: 8),
 
-          // Compact Actions: Swap & Chat
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 5),
-                    backgroundColor: AppTheme.primaryColor,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: () => showSwapProposalSheet(context, ref, profile),
-                  icon: const Icon(Icons.swap_horiz_rounded, size: 14),
-                  label: const Text(
-                    'Propose Swap',
-                    style:
-                        TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                  ),
-                ),
+          // Compact Action: Chat only (Propose Swap is exclusive to For You mutual matches)
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 10, vertical: 5),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
               ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-                onPressed: () => context.push('/chat/${profile.uid}'),
-                icon:
-                    const Icon(Icons.chat_bubble_outline_rounded, size: 13),
-                label: const Text(
-                  'Chat',
-                  style:
-                      TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-                ),
+              onPressed: () => context.push('/chat/${profile.uid}'),
+              icon:
+                  const Icon(Icons.chat_bubble_outline_rounded, size: 13),
+              label: const Text(
+                'Chat',
+                style:
+                    TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
               ),
-            ],
+            ),
           ),
         ],
       ),
@@ -1667,34 +1516,4 @@ IconData categoryIcon(String category) {
 
 final catalogProvider = StreamProvider.autoDispose<List<Skill>>((ref) {
   return ref.watch(skillsRepositoryProvider).watchCatalog();
-});
-
-final featuredSkillsProvider =
-    FutureProvider.autoDispose<Set<String>>((ref) async {
-  final db = ref.watch(firebaseBootstrapProvider).firestore;
-  final doc =
-      await db.collection('platformSettings').doc('featuredSkills').get();
-  final ids = doc.data()?['ids'];
-  if (ids is! List) return const <String>{};
-  return {for (final v in ids) v.toString()};
-});
-
-final demandRadarProvider =
-    FutureProvider.autoDispose<List<(String, int, bool)>>((ref) async {
-  final wanted = await ref.watch(skillsRepositoryProvider).wantedSkillsSample();
-  final featured = await ref.watch(featuredSkillsProvider.future);
-  final counts = <String, int>{};
-  for (final s in wanted) {
-    counts[s.skillNameUpper] = (counts[s.skillNameUpper] ?? 0) + 1;
-  }
-  final ranked = counts.entries.toList()
-    ..sort((a, b) => b.value.compareTo(a.value));
-  final items = [
-    for (final e in ranked.take(14)) (e.key, e.value, featured.contains(e.key)),
-  ];
-  items.sort((a, b) {
-    if (a.$3 != b.$3) return a.$3 ? -1 : 1;
-    return b.$2.compareTo(a.$2);
-  });
-  return items.take(10).toList();
 });

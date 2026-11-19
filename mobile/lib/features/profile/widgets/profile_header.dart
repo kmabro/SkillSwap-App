@@ -16,11 +16,13 @@ class ProfileHeader extends StatelessWidget {
     required this.profile,
     required this.trust,
     this.dynamicRating,
+    this.isSelf = false,
   });
 
   final UserProfile profile;
   final TrustMetrics trust;
   final double? dynamicRating;
+  final bool isSelf;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +31,13 @@ class ProfileHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _Cover(avatar: GlowAvatar(profile: profile, radius: 40, showOnlineDot: true)),
+        _Cover(
+          avatar: GlowAvatar(
+            profile: profile,
+            radius: 40,
+            showOnlineDot: !isSelf,
+          ),
+        ),
         const SizedBox(height: 50),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
@@ -47,7 +55,7 @@ class ProfileHeader extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AvailabilityBadge(status: profile.availabilityStatus),
-                  if (profile.isOnline) ...[
+                  if (!isSelf && profile.isOnline) ...[
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

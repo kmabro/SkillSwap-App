@@ -10,6 +10,7 @@ import '../../../domain/enums.dart';
 import '../../../services/notifications/notification_prefs.dart';
 import '../../../services/repository_providers.dart';
 import '../../auth/controllers/auth_controller.dart';
+import '../../profile/widgets/saved_people.dart';
 import '../widgets/blocked_users_sheet.dart';
 import '../widgets/change_password_dialog.dart';
 
@@ -284,6 +285,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final chatNotifsEnabled = ref.watch(chatNotifPrefProvider);
     final blockedAsync = ref.watch(blockedUsersProvider);
     final blockedCount = blockedAsync.value?.length ?? 0;
+    final savedProfiles = ref.watch(savedProfilesProvider);
+    final savedCount = savedProfiles.value?.length ?? 0;
 
     final themeLabel = switch (themeMode) {
       ThemeMode.light => 'Light',
@@ -368,6 +371,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     title: 'Change password',
                     subtitle: 'Update your account password',
                     onTap: () => showChangePasswordDialog(context),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  _SettingsActionTile(
+                    icon: Icons.bookmark_border_rounded,
+                    title: 'Saved peers',
+                    subtitle: savedCount > 0
+                        ? '$savedCount peer${savedCount == 1 ? '' : 's'} bookmarked'
+                        : 'Profiles you bookmarked for later',
+                    trailing: savedCount > 0
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '$savedCount',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          )
+                        : null,
+                    onTap: () => showSavedPeopleSheet(context, ref),
                   ),
                   const Divider(height: 1, indent: 56),
                   _SettingsActionTile(

@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:skillswap_mobile/domain/enums.dart';
 import 'package:skillswap_mobile/domain/logic/user_ranking.dart';
 import 'package:skillswap_mobile/domain/models/user_profile.dart';
 
@@ -24,7 +23,7 @@ void main() {
         lastSeenAt: DateTime.now(), // Online
       );
 
-      final newUser = const UserProfile(
+      const newUser = UserProfile(
         uid: 'user2',
         name: 'New User',
         username: 'newuser',
@@ -40,14 +39,14 @@ void main() {
     });
 
     test('UserRanking.sort orders by recommended score descending', () {
-      final low = const UserProfile(
+      const low = UserProfile(
         uid: 'low',
         name: 'Low',
         username: 'low',
         email: 'low@test.com',
         completedExchanges: 0,
       );
-      final high = const UserProfile(
+      const high = UserProfile(
         uid: 'high',
         name: 'High',
         username: 'high',
@@ -57,19 +56,20 @@ void main() {
         ratingCount: 4,
       );
 
-      final sorted = UserRanking.sort([low, high], CommunitySortOption.recommended);
+      final sorted =
+          UserRanking.sort([low, high], CommunitySortOption.recommended);
       expect(sorted.first.uid, equals('high'));
       expect(sorted.last.uid, equals('low'));
     });
 
     test('UserRanking.sort orders alphabetically A-Z and Z-A', () {
-      final a = const UserProfile(
+      const a = UserProfile(
         uid: '1',
         name: 'Alice',
         username: 'alice',
         email: 'a@test.com',
       );
-      final z = const UserProfile(
+      const z = UserProfile(
         uid: '2',
         name: 'Zoe',
         username: 'zoe',
