@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptics.dart';
 import '../../../core/widgets/pressable_scale.dart';
@@ -20,12 +21,22 @@ class AssistantScreen extends ConsumerStatefulWidget {
 class _AssistantScreenState extends ConsumerState<AssistantScreen> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
+  final _focusNode = FocusNode();
   final _messages = <(bool, String)>[];
   bool _busy = false;
   bool _loaded = false;
 
   @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
   void dispose() {
+    _focusNode.dispose();
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
@@ -116,33 +127,40 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
               child: const Icon(Icons.smart_toy_rounded, size: 20, color: Colors.white),
             ),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Skilly',
-                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
-                ),
-                Text(
-                  'SkillSwap AI Guide',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.60),
-                  ),
-                ),
-              ],
+            const Text(
+              'Skilly',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+                letterSpacing: -0.2,
+              ),
             ),
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.restart_alt_rounded),
-            tooltip: 'Reset conversation',
-            onPressed: _messages.isEmpty ? null : _reset,
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Tooltip(
+              message: 'New chat',
+              child: Material(
+                color: Colors.white.withValues(alpha: 0.18),
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: IconButton(
+                  icon: const Icon(Icons.add_comment_rounded, size: 20, color: Colors.white),
+                  tooltip: 'New chat',
+                  onPressed: () async {
+                    if (_messages.isEmpty) {
+                      showAppMessage(context, 'Already in a new chat');
+                      return;
+                    }
+                    await _reset();
+                  },
+                ),
+              ),
+            ),
           ),
-          const SizedBox(width: 4),
         ],
       ),
       body: MeshAtmosphere(
@@ -217,7 +235,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
-                                      "I'm your dedicated SkillSwap guide. Ask me about how skill swaps, matchmaker compatibility, exchange requests, live video sessions, and ratings work!",
+                                      "I'm here to help you learn and share knowledge on SkillSwap. Ask me anything about finding matches, sending swap requests, live video sessions, and more!",
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: 13,
@@ -244,12 +262,12 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                                 runSpacing: 8,
                                 children: [
                                   for (final q in const [
+                                    'How does SkillSwap work?',
                                     'How do skill matches work?',
-                                    'How do exchange requests work?',
-                                    'What is a counter-offer?',
+                                    'How do I propose an exchange?',
                                     'How do 1-on-1 video sessions work?',
-                                    'How do reviews & ratings work?',
                                     'How do I manage my skills?',
+                                    'Is SkillSwap free to use?',
                                   ])
                                     ActionChip(
                                       avatar: const Icon(Icons.help_outline_rounded,
@@ -438,29 +456,67 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                       child: Row(
                         children: [
                           Expanded(
-                            child: Container(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
                               decoration: BoxDecoration(
                                 color: isDark ? AppTheme.darkSurface : Colors.white,
                                 borderRadius: BorderRadius.circular(24),
                                 border: Border.all(
-                                  color: isDark
-                                      ? Colors.white.withValues(alpha: 0.12)
-                                      : AppTheme.primaryColor.withValues(alpha: 0.18),
+                                  color: _focusNode.hasFocus
+                                      ? AppTheme.primaryColor
+                                      : (isDark
+                                          ? Colors.white.withValues(alpha: 0.12)
+                                          : AppTheme.primaryColor.withValues(alpha: 0.20)),
+                                  width: _focusNode.hasFocus ? 1.6 : 1.0,
                                 ),
+                                boxShadow: _focusNode.hasFocus
+                                    ? [
+                                        BoxShadow(
+                                          color: AppTheme.primaryColor
+                                              .withValues(alpha: 0.18),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ]
+                                    : [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.04),
+                                          blurRadius: 6,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
                               ),
                               padding: const EdgeInsets.symmetric(horizontal: 16),
                               child: TextField(
                                 controller: _controller,
+                                focusNode: _focusNode,
                                 textInputAction: TextInputAction.send,
                                 onSubmitted: (_) => _send(),
                                 maxLength: 500,
-                                decoration: const InputDecoration(
+                                cursorColor: AppTheme.primaryColor,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: isDark ? Colors.white : AppTheme.textColor,
+                                ),
+                                decoration: InputDecoration(
                                   hintText: 'Ask Skilly about SkillSwap…',
-                                  hintStyle: TextStyle(fontSize: 13.5),
+                                  hintStyle: TextStyle(
+                                    fontSize: 13.5,
+                                    color: isDark
+                                        ? Colors.white54
+                                        : const Color(0x991E1430),
+                                  ),
                                   border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  errorBorder: InputBorder.none,
+                                  disabledBorder: InputBorder.none,
+                                  filled: false,
+                                  fillColor: Colors.transparent,
                                   isDense: true,
                                   counterText: '',
-                                  contentPadding: EdgeInsets.symmetric(vertical: 12),
+                                  contentPadding:
+                                      const EdgeInsets.symmetric(vertical: 12),
                                 ),
                               ),
                             ),
