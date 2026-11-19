@@ -99,7 +99,11 @@ class FirebaseUserRepository implements UserRepository {
         .orderBy('completedExchanges', descending: true)
         .limit(50)
         .get();
-    return snap.docs.map((d) => UserProfile.fromFirestore(d.id, d.data())).toList();
+    final seen = <String>{};
+    return snap.docs
+        .map((d) => UserProfile.fromFirestore(d.id, d.data()))
+        .where((u) => u.uid.isNotEmpty && seen.add(u.uid))
+        .toList();
   }
 
   @override

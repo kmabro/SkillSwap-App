@@ -28,7 +28,7 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
     var level = kind == SkillKind.offered
         ? SkillLevel.intermediate
         : SkillLevel.beginner;
-    var category = 'Other';
+    String? category;
 
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
@@ -140,6 +140,13 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
                       value: category,
+                      hint: Text(
+                        'Select a category',
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: 0.5),
+                        ),
+                      ),
                       isExpanded: true,
                       items: [
                         for (final c in AppConstants.skillCategories)
@@ -160,7 +167,16 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
                     ),
                   ),
                   onPressed: () {
-                    if (name.text.trim().isEmpty) return;
+                    final skillName = name.text.trim();
+                    if (skillName.isEmpty) {
+                      showAppMessage(sheetContext, 'Please enter a skill name.');
+                      return;
+                    }
+                    if (category == null || category!.isEmpty) {
+                      showAppMessage(
+                          sheetContext, 'Please select a category for this skill.');
+                      return;
+                    }
                     Navigator.pop(sheetContext, true);
                   },
                   child: const Text(
@@ -175,6 +191,7 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
       ),
     );
     if (confirmed != true) return;
+    if (category == null || category!.isEmpty) return;
 
     final uid = ref.read(currentUidProvider);
     if (uid == null) return;
@@ -185,7 +202,7 @@ class _SkillsManagerScreenState extends ConsumerState<SkillsManagerScreen> {
             skillName: formattedName.isNotEmpty ? formattedName : name.text.trim(),
             kind: kind,
             level: level,
-            category: category,
+            category: category!,
           );
       if (mounted) showAppMessage(context, 'Skill added.');
     } catch (e) {

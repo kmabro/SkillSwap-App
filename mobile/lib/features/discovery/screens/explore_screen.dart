@@ -330,7 +330,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Matches require reciprocal skill pairing. Add more skills to unlock swaps or explore community members directly!',
+                      'SkillSwap connects you when you want to learn what someone teaches, and you can teach what they want to learn. Add more skills to find your swap partner!',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12.5,
@@ -538,7 +538,16 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         onRetry: () => ref.invalidate(topUsersProvider),
       ),
       data: (users) {
-        var list = users.where((u) => u.uid != myUid).toList();
+        final seenUids = <String>{};
+        final seenUsernames = <String>{};
+        var list = users
+            .where((u) =>
+                u.uid != myUid &&
+                u.uid.isNotEmpty &&
+                seenUids.add(u.uid) &&
+                (u.username.isEmpty ||
+                    seenUsernames.add(u.username.toLowerCase())))
+            .toList();
 
         // Apply filters
         if (_onlineOnly) {
@@ -1015,9 +1024,9 @@ class _ExploreUserCard extends ConsumerWidget {
     final skillsAsync = ref.watch(userSkillsForProvider(profile.uid));
     final skills = skillsAsync.value ?? const [];
     final teaches =
-        skills.where((s) => s.kind == SkillKind.offered).take(3).toList();
+        skills.where((s) => s.kind == SkillKind.offered).toList();
     final wants =
-        skills.where((s) => s.kind == SkillKind.wanted).take(3).toList();
+        skills.where((s) => s.kind == SkillKind.wanted).toList();
 
     return BentoCard(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1226,26 +1235,47 @@ class _ExploreUserCard extends ConsumerWidget {
 
           const SizedBox(height: 8),
 
-          // Compact Action: Chat only (Propose Swap is exclusive to For You mutual matches)
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 5),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
+          // Community Card Actions: View Profile (Primary) + Chat (Compact)
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 5),
+                    backgroundColor: AppTheme.primaryColor,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => context.push('/users/${profile.uid}'),
+                  icon: const Icon(Icons.person_outline_rounded, size: 14),
+                  label: const Text(
+                    'View Profile',
+                    style:
+                        TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
               ),
-              onPressed: () => context.push('/chat/${profile.uid}'),
-              icon:
-                  const Icon(Icons.chat_bubble_outline_rounded, size: 13),
-              label: const Text(
-                'Chat',
-                style:
-                    TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () => context.push('/chat/${profile.uid}'),
+                icon:
+                    const Icon(Icons.chat_bubble_outline_rounded, size: 13),
+                label: const Text(
+                  'Chat',
+                  style:
+                      TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),

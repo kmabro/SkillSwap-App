@@ -38,10 +38,13 @@ abstract class SkillsRepository {
   /// Sample of everyone's wanted skills (bounded) — powers the demand radar.
   Future<List<UserSkill>> wantedSkillsSample({int limit = 500});
   Stream<List<Skill>> watchCatalog({int limit = 60});
+  Future<void> cleanupOrphanedCatalogSkills();
 }
 
 class FirebaseSkillsRepository implements SkillsRepository {
-  FirebaseSkillsRepository(this._bootstrap);
+  FirebaseSkillsRepository(this._bootstrap) {
+    unawaited(cleanupOrphanedCatalogSkills());
+  }
 
   final FirebaseBootstrap _bootstrap;
 
@@ -201,6 +204,46 @@ class FirebaseSkillsRepository implements SkillsRepository {
         });
       }
     });
+
+    // Clean up /skills/{skillId} catalog entry if no user offers or wants it anymore
+    try {
+      final remaining = await _db
+          .collection('userSkills')
+          .where('skillId', isEqualTo: skillId)
+          .limit(1)
+          .get();
+      if (remaining.docs.isEmpty) {
+        await _db.collection('skills').doc(skillId).delete();
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> cleanupOrphanedCatalogSkills() async {
+    try {
+      final userSkillsSnap = await _db.collection('userSkills').get();
+      final activeSkillIds = userSkillsSnap.docs
+          .map((d) => d.data()['skillId'] as String? ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet();
+
+      final skillsSnap = await _db.collection('skills').get();
+      final batch = _db.batch();
+      var count = 0;
+      for (final doc in skillsSnap.docs) {
+        if (!activeSkillIds.contains(doc.id)) {
+          batch.delete(doc.reference);
+          count++;
+          if (count >= 400) {
+            await batch.commit();
+            count = 0;
+          }
+        }
+      }
+      if (count > 0) {
+        await batch.commit();
+      }
+    } catch (_) {}
   }
 
   @override
@@ -218,36 +261,71 @@ class FirebaseSkillsRepository implements SkillsRepository {
   @override
   Future<List<Skill>> searchCatalog(String query, {int limit = 50}) async {
     final normalized = Validators.normalizeSkillName(query);
-    if (normalized.isEmpty) {
-      final snap = await _db
-          .collection('skills')
-          .where('status', isEqualTo: 'active')
-          .orderBy('nameUpper')
-          .limit(limit)
-          .get();
-      return snap.docs.map((d) => Skill.fromFirestore(d.id, d.data())).toList();
+    final snap = await _db.collection('userSkills').get();
+    final skillMap = <String, Skill>{};
+    for (final d in snap.docs) {
+      final data = d.data();
+      final skillId = data['skillId'] as String? ?? '';
+      final nameUpper =
+          (data['skillNameUpper'] as String? ?? '').toUpperCase();
+      final nameDisplay = data['skillNameDisplay'] as String?;
+      final category = data['category'] as String? ?? 'Other';
+      if (skillId.isEmpty || nameUpper.isEmpty) continue;
+
+      final matches = normalized.isEmpty ||
+          nameUpper.contains(normalized) ||
+          (nameDisplay != null &&
+              nameDisplay.toLowerCase().contains(query.toLowerCase()));
+      if (!matches) continue;
+
+      if (!skillMap.containsKey(skillId) ||
+          (skillMap[skillId]!.category == 'Other' && category != 'Other')) {
+        skillMap[skillId] = Skill(
+          id: skillId,
+          nameUpper: nameUpper,
+          nameDisplay: nameDisplay,
+          category: category,
+          status: 'active',
+        );
+      }
     }
-    // Prefix search: uppercase name between query\uf8ff bounds.
-    final snap = await _db
-        .collection('skills')
-        .where('status', isEqualTo: 'active')
-        .orderBy('nameUpper')
-        .startAt([normalized])
-        .endAt(['$normalized\uf8ff'])
-        .limit(limit)
-        .get();
-    return snap.docs.map((d) => Skill.fromFirestore(d.id, d.data())).toList();
+    final list = skillMap.values.toList();
+    list.sort((a, b) => a.displayLabel
+        .toLowerCase()
+        .compareTo(b.displayLabel.toLowerCase()));
+    return list.take(limit).toList();
   }
 
   @override
   Stream<List<Skill>> watchCatalog({int limit = 60}) {
-    return _db
-        .collection('skills')
-        .where('status', isEqualTo: 'active')
-        .orderBy('nameUpper')
-        .limit(limit)
-        .snapshots()
-        .map((snap) =>
-            snap.docs.map((d) => Skill.fromFirestore(d.id, d.data())).toList());
+    // Stream distinct skills that currently have at least one active user offering or wanting them.
+    return _db.collection('userSkills').snapshots().map((snap) {
+      final skillMap = <String, Skill>{};
+      for (final d in snap.docs) {
+        final data = d.data();
+        final skillId = data['skillId'] as String? ?? '';
+        final nameUpper =
+            (data['skillNameUpper'] as String? ?? '').toUpperCase();
+        final nameDisplay = data['skillNameDisplay'] as String?;
+        final category = data['category'] as String? ?? 'Other';
+        if (skillId.isEmpty || nameUpper.isEmpty) continue;
+
+        if (!skillMap.containsKey(skillId) ||
+            (skillMap[skillId]!.category == 'Other' && category != 'Other')) {
+          skillMap[skillId] = Skill(
+            id: skillId,
+            nameUpper: nameUpper,
+            nameDisplay: nameDisplay,
+            category: category,
+            status: 'active',
+          );
+        }
+      }
+      final list = skillMap.values.toList();
+      list.sort((a, b) => a.displayLabel
+          .toLowerCase()
+          .compareTo(b.displayLabel.toLowerCase()));
+      return list.take(limit).toList();
+    });
   }
 }

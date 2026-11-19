@@ -40,13 +40,20 @@ Future<void> showSkillPeopleSheet(
 
   final offeredLinks = results[0].docs;
   final wantedLinks = results[1].docs;
+  final myUid = ref.read(currentUidProvider);
 
   Future<List<UserProfile>> loadProfiles(
       List<QueryDocumentSnapshot<Map<String, dynamic>>> links) async {
     final list = <UserProfile>[];
+    final seen = <String>{};
     for (final link in links) {
       final uid = link.data()['uid'] as String? ?? '';
-      if (uid.isEmpty || hidden.contains(uid)) continue;
+      if (uid.isEmpty ||
+          uid == myUid ||
+          hidden.contains(uid) ||
+          !seen.add(uid)) {
+        continue;
+      }
       final doc = await db.collection('users').doc(uid).get();
       if (doc.exists && doc.data()?['isBlocked'] != true) {
         list.add(UserProfile.fromFirestore(doc.id, doc.data()!));
