@@ -92,6 +92,90 @@ class MatchingEngine {
     return 10;
   }
 
+  /// Comprehensive multi-factor compatibility score (% Match):
+  /// 1. Reciprocal Skill Level Compatibility (max 45 pts):
+  ///    Points based on teacher level vs learner desired level in both directions,
+  ///    plus synergy bonus if there are multiple mutual skill combinations.
+  /// 2. Language Compatibility (max 20 pts):
+  ///    Checks if peers share spoken languages (or neutral if not configured).
+  /// 3. Availability & Schedule Compatibility (max 20 pts):
+  ///    Checks candidate availability status (Available/Busy) and overlapping preferred days/times.
+  /// 4. Platform Trust & Profile Completeness (max 15 pts):
+  ///    Rewards complete profiles and high ratings (with fair baseline for new members).
+  static int computeMatchStrength({
+    required UserProfile candidate,
+    UserProfile? myProfile,
+    required SkillPairOption pair,
+    int totalPairs = 1,
+  }) {
+    // 1. Skill & Level compatibility (max 45 pts)
+    final skillScore = (pair.points / 30.0 * 38.0) + (totalPairs > 1 ? 7.0 : 3.0);
+
+    // 2. Language compatibility (max 20 pts)
+    double languageScore = 15.0; // neutral default
+    if (myProfile != null &&
+        myProfile.languages.isNotEmpty &&
+        candidate.languages.isNotEmpty) {
+      final myLangs = myProfile.languages.keys.map((k) => k.trim().toLowerCase()).toSet();
+      final theirLangs = candidate.languages.keys.map((k) => k.trim().toLowerCase()).toSet();
+      final common = myLangs.intersection(theirLangs);
+      if (common.isNotEmpty) {
+        languageScore = 20.0;
+      } else {
+        languageScore = 6.0; // communication friction
+      }
+    }
+
+    // 3. Availability & Schedule (max 20 pts)
+    double statusScore = 6.0;
+    switch (candidate.availabilityStatus) {
+      case AvailabilityStatus.available:
+        statusScore = 10.0;
+        break;
+      case AvailabilityStatus.busy:
+        statusScore = 5.0;
+        break;
+      case AvailabilityStatus.unavailable:
+        statusScore = 1.0;
+        break;
+    }
+
+    double scheduleScore = 7.0; // neutral default
+    if (myProfile != null &&
+        myProfile.preferredDays.isNotEmpty &&
+        candidate.preferredDays.isNotEmpty) {
+      final daysOverlap = myProfile.preferredDays
+          .toSet()
+          .intersection(candidate.preferredDays.toSet())
+          .isNotEmpty;
+      final timesOverlap = myProfile.preferredTimes.isNotEmpty &&
+              candidate.preferredTimes.isNotEmpty
+          ? myProfile.preferredTimes
+              .map((t) => t.toLowerCase())
+              .toSet()
+              .intersection(candidate.preferredTimes.map((t) => t.toLowerCase()).toSet())
+              .isNotEmpty
+          : true;
+      scheduleScore = (daysOverlap ? 6.0 : 2.0) + (timesOverlap ? 4.0 : 1.0);
+    }
+    final availabilityTotal = (statusScore + scheduleScore).clamp(2.0, 20.0);
+
+    // 4. Trust & Profile Quality (max 15 pts)
+    final ratingScore = candidate.averageRating != null
+        ? ((candidate.averageRating! / 5.0) * 10.0).clamp(2.0, 10.0)
+        : 7.5; // neutral fair starting rating for new users
+    int completion = 40;
+    if (candidate.hasPhoto) completion += 20;
+    if (candidate.bio.trim().isNotEmpty) completion += 15;
+    if (candidate.location.trim().isNotEmpty) completion += 15;
+    if (candidate.languages.isNotEmpty) completion += 10;
+    final completionScore = (completion / 100.0 * 5.0).clamp(1.5, 5.0);
+    final trustTotal = (ratingScore + completionScore).clamp(3.0, 15.0);
+
+    final total = skillScore + languageScore + availabilityTotal + trustTotal;
+    return total.round().clamp(30, 99);
+  }
+
   /// Compute match cards for [candidates] against my skills.
   ///
   /// Mirrors the web flow: users with no skills at all get no matches; each
