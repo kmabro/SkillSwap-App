@@ -211,8 +211,10 @@ class ExchangeRequest {
       isCompletedByReceiver: JsonParser.boolOf(map, 'isCompletedByReceiver'),
       senderConfirmed: JsonParser.boolOf(map, 'senderConfirmed'),
       receiverConfirmed: JsonParser.boolOf(map, 'receiverConfirmed'),
-      ratedBySender: JsonParser.boolOf(map, 'ratedBySender'),
-      ratedByReceiver: JsonParser.boolOf(map, 'ratedByReceiver'),
+      ratedBySender: JsonParser.boolOf(map, 'ratedBySender') ||
+          JsonParser.boolOf(map, 'sender_rated'),
+      ratedByReceiver: JsonParser.boolOf(map, 'ratedByReceiver') ||
+          JsonParser.boolOf(map, 'receiver_rated'),
       sessionRoom: JsonParser.strOrNull(map, 'sessionRoom'),
       sessionLink: JsonParser.strOrNull(map, 'sessionLink'),
       sessionScheduledFor: JsonParser.dateOrNull(map, 'sessionScheduledFor'),

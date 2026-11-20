@@ -77,6 +77,7 @@ class FirebaseRequestsRepository implements RequestsRepository {
 
   static const _activeStatuses = ['pending', 'countered', 'accepted',
       'awaiting_confirmation'];
+  static const _activeOngoingStatuses = ['accepted', 'awaiting_confirmation'];
 
   List<ExchangeRequest> _mapList(QuerySnapshot<Map<String, dynamic>> snap) {
     return snap.docs
@@ -86,39 +87,58 @@ class FirebaseRequestsRepository implements RequestsRepository {
 
   @override
   Stream<List<ExchangeRequest>> watchIncoming(String uid) {
-    return _db
+    // Incoming requests: pending requests sent to me, or counter-offers on my requests
+    final incomingPending = _db
         .collection('exchangeRequests')
         .where('receiverUid', isEqualTo: uid)
+        .where('status', isEqualTo: 'pending')
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map(_mapList);
+    final incomingCountered = _db
+        .collection('exchangeRequests')
+        .where('senderUid', isEqualTo: uid)
+        .where('status', isEqualTo: 'countered')
+        .orderBy('updatedAt', descending: true)
+        .snapshots()
+        .map(_mapList);
+    return _mergeLatestSorted(incomingPending, incomingCountered);
   }
 
   @override
   Stream<List<ExchangeRequest>> watchOutgoing(String uid) {
-    return _db
+    // Outgoing requests: requests I initiated awaiting response, or counters I submitted
+    final outgoingPending = _db
         .collection('exchangeRequests')
         .where('senderUid', isEqualTo: uid)
+        .where('status', isEqualTo: 'pending')
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map(_mapList);
+    final outgoingCountered = _db
+        .collection('exchangeRequests')
+        .where('receiverUid', isEqualTo: uid)
+        .where('status', isEqualTo: 'countered')
+        .orderBy('updatedAt', descending: true)
+        .snapshots()
+        .map(_mapList);
+    return _mergeLatestSorted(outgoingPending, outgoingCountered);
   }
 
   @override
   Stream<List<ExchangeRequest>> watchActive(String uid) {
-    // Active exchanges where I participate on either side, merged and sorted
-    // by updatedAt desc (Firestore cannot OR two queries).
+    // Ongoing/Active exchanges: accepted or awaiting completion confirmation
     final asSender = _db
         .collection('exchangeRequests')
         .where('senderUid', isEqualTo: uid)
-        .where('status', whereIn: _activeStatuses)
+        .where('status', whereIn: _activeOngoingStatuses)
         .orderBy('updatedAt', descending: true)
         .snapshots()
         .map(_mapList);
     final asReceiver = _db
         .collection('exchangeRequests')
         .where('receiverUid', isEqualTo: uid)
-        .where('status', whereIn: _activeStatuses)
+        .where('status', whereIn: _activeOngoingStatuses)
         .orderBy('updatedAt', descending: true)
         .snapshots()
         .map(_mapList);
@@ -492,7 +512,8 @@ class FirebaseRequestsRepository implements RequestsRepository {
         tx.set(_db.collection('conversations').doc(convId).collection('messages').doc(), {
           'senderUid': current.senderUid,
           'receiverUid': current.receiverUid,
-          'text': '[SYSTEM] Session is now active. Join here: ${link.link}',
+          'text':
+              '[SYSTEM] Video session is now active. Tap "Join Call" in your exchange screen to enter.',
           'messageType': 'system',
           'attachmentUrl': '',
           'attachmentType': '',

@@ -15,6 +15,7 @@ import '../../../services/notifications/session_reminders.dart';
 import '../../../services/repository_providers.dart';
 import '../../matching/controllers/matches_controller.dart'
     show sendExchangeRequest;
+import '../../reviews/widgets/review_dialog.dart';
 import '../widgets/exchange_extras.dart';
 import '../widgets/exchange_timeline.dart';
 import 'requests_screen.dart' show CounterOfferSheet;
@@ -446,8 +447,15 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                       if ((iAmSender && !request.ratedBySender) ||
                           (!iAmSender && !request.ratedByReceiver))
                         FilledButton.icon(
-                          onPressed: () =>
-                              context.push('/requests/${request.id}/rate'),
+                          onPressed: () => ReviewDialog.show(
+                            context,
+                            requestId: request.id,
+                            otherName: otherName,
+                            onSubmitted: () {
+                              ref.invalidate(completedRequestsProvider);
+                              if (mounted) setState(() {});
+                            },
+                          ),
                           icon: const Icon(Icons.star_outline),
                           label: const Text('Rate exchange'),
                         )

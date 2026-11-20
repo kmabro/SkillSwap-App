@@ -6,7 +6,6 @@ import '../../../core/routing/app_router.dart';
 import '../../../core/widgets/states.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/models/exchange_request.dart';
-import '../../../services/ai/ai_service.dart';
 import '../../../services/repository_providers.dart';
 
 class RateScreen extends ConsumerStatefulWidget {
@@ -31,32 +30,10 @@ class _RateScreenState extends ConsumerState<RateScreen> {
     super.dispose();
   }
 
-  Future<void> _submit({bool overrideSentiment = false}) async {
+  Future<void> _submit() async {
     if (_rating < 1 || _submitting) return;
     final myUid = ref.read(currentUidProvider);
     if (myUid == null) return;
-
-    // Tone screen: flag harsh drafts before they reach the other person.
-    var sentimentFlag = false;
-    if (!overrideSentiment && _feedback.text.trim().length >= 12) {
-      setState(() => _submitting = true);
-      String? nudge;
-      try {
-        nudge = await ref
-            .read(aiServiceProvider)
-            .harshFeedbackNudge(_feedback.text);
-      } catch (_) {
-        nudge = null; // screening is best-effort
-      }
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      if (nudge != null) {
-        final proceed = await _confirmHarshTone(nudge);
-        if (!mounted) return;
-        if (proceed != true) return;
-        sentimentFlag = true; // admins see a marker on flagged reviews
-      }
-    }
 
     setState(() => _submitting = true);
     try {
@@ -64,8 +41,7 @@ class _RateScreenState extends ConsumerState<RateScreen> {
             requestId: widget.requestId,
             myUid: myUid,
             rating: _rating,
-            feedback: _feedback.text,
-            sentimentFlag: sentimentFlag,
+            feedback: _feedback.text.trim(),
           );
       if (mounted) {
         showAppMessage(context, 'Thanks for the review!');
@@ -78,28 +54,6 @@ class _RateScreenState extends ConsumerState<RateScreen> {
     }
   }
 
-  Future<bool?> _confirmHarshTone(String reason) {
-    return showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Check your tone'),
-        content: Text(
-            'Your feedback may come across as harsh ($reason). Consider '
-            'rewording it constructively — specific, kind feedback helps '
-            'people improve.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Edit'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Send anyway'),
-          ),
-        ],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {

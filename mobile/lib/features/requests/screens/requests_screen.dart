@@ -16,6 +16,7 @@ import '../../../domain/logic/request_lifecycle.dart';
 import '../../../domain/models/exchange_request.dart';
 import '../../../domain/models/skill.dart';
 import '../../../services/repository_providers.dart';
+import '../../reviews/widgets/review_dialog.dart';
 
 /// Requests inbox with Active / Incoming / Outgoing / Completed tabs.
 class RequestsScreen extends ConsumerWidget {
@@ -530,8 +531,19 @@ class _RequestTileState extends ConsumerState<_RequestTile> {
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             ),
-            onPressed: () =>
-                context.push('/requests/${widget.request.id}/rate'),
+            onPressed: () {
+              final otherName = iAmSender
+                  ? widget.request.receiverName
+                  : widget.request.senderName;
+              ReviewDialog.show(
+                context,
+                requestId: widget.request.id,
+                otherName: otherName,
+                onSubmitted: () {
+                  ref.invalidate(completedRequestsProvider);
+                },
+              );
+            },
             icon: const Icon(Icons.star_rounded, size: 16),
             label: const Text(
               'Leave Review',

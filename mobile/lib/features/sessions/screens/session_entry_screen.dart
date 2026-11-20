@@ -1,22 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptics.dart';
+import '../../../core/utils/in_app_jitsi.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../../../core/widgets/states.dart';
 import '../../../core/widgets/three_d_elements.dart';
 import '../../../core/widgets/user_widgets.dart';
 import '../../../services/repository_providers.dart';
 import '../../reviews/screens/rate_screen.dart' show requestProvider;
+import '../../reviews/widgets/review_dialog.dart';
 
 /// Live exchange-session screen: open the Jitsi meeting, heartbeat presence
 /// every 20 s, leave on exit, complete when done (web session_entry parity).
@@ -70,29 +69,26 @@ class _SessionEntryScreenState extends ConsumerState<SessionEntryScreen> {
     }
   }
 
-  /// Opens the Jitsi meeting in the browser / external app.
-  /// Falls back to copying the link if no browser is available.
-  Future<void> _launchMeeting(String link) async {
-    final uri = Uri.tryParse(link);
-    if (uri == null) {
-      if (mounted) showAppMessage(context, 'Meeting link is invalid.');
+  /// Opens the Jitsi meeting in-app (overlay iframe on web, inAppBrowserView on mobile).
+  Future<void> _launchMeeting(String link, String otherName) async {
+    if (link.isEmpty) {
+      if (mounted) showAppMessage(context, 'Meeting link is not available yet.');
       return;
     }
     Haptics.selection();
-    final opened = await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
+    await InAppJitsi.launchSession(
+      context: context,
+      meetingUrl: link,
+      exchangeTitle: 'Session with $otherName',
+      onClosed: () {
+        if (mounted) {
+          ref.invalidate(requestProvider(widget.requestId));
+        }
+      },
     );
-    if (!opened) {
-      await Clipboard.setData(ClipboardData(text: link));
-      if (mounted) {
-        showAppMessage(
-            context, 'Could not open meeting app — link copied instead.');
-      }
-    }
   }
 
-  Future<void> _complete() async {
+  Future<void> _complete(String otherName) async {
     final uid = ref.read(currentUidProvider);
     if (uid == null || _busy) return;
     Haptics.light();
@@ -102,7 +98,7 @@ class _SessionEntryScreenState extends ConsumerState<SessionEntryScreen> {
         title: const Text('Complete this exchange?'),
         content: const Text(
             'Both participants will be marked as finished. '
-            'You will then be prompted to rate and vouch for each other.'),
+            'You will then be prompted to rate and review each other.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -123,7 +119,14 @@ class _SessionEntryScreenState extends ConsumerState<SessionEntryScreen> {
           .completeSession(widget.requestId, uid);
       if (mounted) {
         Haptics.success();
-        await context.push('/requests/${widget.requestId}/rate');
+        await ReviewDialog.show(
+          context,
+          requestId: widget.requestId,
+          otherName: otherName,
+          onSubmitted: () {
+            if (context.mounted) context.go('/requests');
+          },
+        );
       }
     } catch (e) {
       if (mounted) showAppError(context, e);
@@ -449,9 +452,9 @@ class _SessionEntryScreenState extends ConsumerState<SessionEntryScreen> {
                   ),
 
                 if (started) ...[
-                  // Primary Join Button
+                  // Primary Join Button (In-app Jitsi)
                   PressableScale(
-                    onTap: link.isEmpty ? null : () => _launchMeeting(link),
+                    onTap: link.isEmpty ? null : () => _launchMeeting(link, otherName),
                     child: Container(
                       height: 54,
                       decoration: BoxDecoration(
@@ -473,7 +476,7 @@ class _SessionEntryScreenState extends ConsumerState<SessionEntryScreen> {
                           Icon(Icons.videocam_rounded, color: Colors.white, size: 24),
                           SizedBox(width: 10),
                           Text(
-                            'Join Jitsi Meeting',
+                            'Enter Video Session',
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
@@ -485,84 +488,13 @@ class _SessionEntryScreenState extends ConsumerState<SessionEntryScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-
-                  // Twin Secondary Actions: Copy & Share
-                  Row(
-                    children: [
-                      Expanded(
-                        child: BentoCard(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          radius: 14,
-                          onTap: link.isEmpty
-                              ? null
-                              : () async {
-                                  Haptics.selection();
-                                  await Clipboard.setData(ClipboardData(text: link));
-                                  if (context.mounted) {
-                                    showAppMessage(
-                                        context, 'Jitsi meeting link copied!');
-                                  }
-                                },
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.copy_rounded,
-                                  size: 16,
-                                  color: theme.colorScheme.onSurface
-                                      .withValues(alpha: 0.70)),
-                              const SizedBox(width: 6),
-                              const Text(
-                                'Copy Link',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: BentoCard(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          radius: 14,
-                          onTap: link.isEmpty
-                              ? null
-                              : () {
-                                  Haptics.selection();
-                                  Share.share(
-                                      'Join our SkillSwap exchange video session: $link');
-                                },
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.ios_share_rounded,
-                                  size: 16,
-                                  color: theme.colorScheme.onSurface
-                                      .withValues(alpha: 0.70)),
-                              const SizedBox(width: 6),
-                              const Text(
-                                'Share Room',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
 
                   // Complete Session
                   BentoCard(
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     radius: 14,
-                    onTap: _busy ? null : _complete,
+                    onTap: _busy ? null : () => _complete(otherName),
                     child: Center(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
