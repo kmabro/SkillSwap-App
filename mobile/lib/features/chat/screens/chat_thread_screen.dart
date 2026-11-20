@@ -7,10 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/file_downloader.dart';
 import '../../../core/utils/haptics.dart';
 import '../../../core/widgets/states.dart';
 import '../../../core/widgets/user_widgets.dart';
@@ -988,9 +988,15 @@ class _MessageBubble extends ConsumerWidget {
   Future<void> _downloadFile(
       BuildContext context, String url, String fileName) async {
     showAppMessage(context, 'Downloading $fileName…');
-    final uri = Uri.tryParse(url);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    try {
+      await FileDownloader.downloadFile(url: url, fileName: fileName);
+      if (context.mounted) {
+        showAppMessage(context, 'Downloaded $fileName successfully');
+      }
+    } catch (e) {
+      if (context.mounted) {
+        showAppError(context, 'Failed to download $fileName: $e');
+      }
     }
   }
 

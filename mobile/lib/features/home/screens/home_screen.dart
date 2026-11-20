@@ -496,7 +496,7 @@ class _HeaderAction extends StatelessWidget {
                   ? Icon(icon, size: 20, color: Colors.white)
                   : Badge(
                       isLabelVisible: badgeCount! > 0,
-                      label: Text('$badgeCount'),
+                      label: Text(badgeCount! > 9 ? '9+' : '$badgeCount'),
                       backgroundColor: Colors.white,
                       textColor: AppTheme.primaryColor,
                       child: Icon(icon, size: 20, color: Colors.white),

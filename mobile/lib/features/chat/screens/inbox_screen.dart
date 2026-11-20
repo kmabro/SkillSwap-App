@@ -407,7 +407,7 @@ class _ConversationTile extends ConsumerWidget {
                                     ],
                                   ),
                                   child: Text(
-                                    unread > 99 ? '99+' : '$unread',
+                                    unread > 9 ? '9+' : '$unread',
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 10.5,
