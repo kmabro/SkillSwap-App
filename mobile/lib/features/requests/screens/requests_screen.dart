@@ -48,9 +48,7 @@ class RequestsScreen extends ConsumerWidget {
                     animation: tabController,
                     builder: (context, _) {
                       final current = tabController.index;
-                      return SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
+                      return Padding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
                         child: Container(
                           padding: const EdgeInsets.all(4),
@@ -61,38 +59,45 @@ class RequestsScreen extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Row(
-                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              _RequestTabPill(
-                                label: 'Active',
-                                icon: Icons.swap_horiz_rounded,
-                                count: activeCount,
-                                isSelected: current == 0,
-                                onTap: () => tabController.animateTo(0),
+                              Expanded(
+                                child: _RequestTabPill(
+                                  label: 'Active',
+                                  icon: Icons.swap_horiz_rounded,
+                                  count: activeCount,
+                                  isSelected: current == 0,
+                                  onTap: () => tabController.animateTo(0),
+                                ),
                               ),
-                              const SizedBox(width: 4),
-                              _RequestTabPill(
-                                label: 'Incoming',
-                                icon: Icons.call_received_rounded,
-                                count: incomingCount,
-                                isSelected: current == 1,
-                                onTap: () => tabController.animateTo(1),
+                              const SizedBox(width: 3),
+                              Expanded(
+                                child: _RequestTabPill(
+                                  label: 'Incoming',
+                                  icon: Icons.call_received_rounded,
+                                  count: incomingCount,
+                                  isSelected: current == 1,
+                                  onTap: () => tabController.animateTo(1),
+                                ),
                               ),
-                              const SizedBox(width: 4),
-                              _RequestTabPill(
-                                label: 'Outgoing',
-                                icon: Icons.call_made_rounded,
-                                count: outgoingCount,
-                                isSelected: current == 2,
-                                onTap: () => tabController.animateTo(2),
+                              const SizedBox(width: 3),
+                              Expanded(
+                                child: _RequestTabPill(
+                                  label: 'Outgoing',
+                                  icon: Icons.call_made_rounded,
+                                  count: outgoingCount,
+                                  isSelected: current == 2,
+                                  onTap: () => tabController.animateTo(2),
+                                ),
                               ),
-                              const SizedBox(width: 4),
-                              _RequestTabPill(
-                                label: 'Completed',
-                                icon: Icons.task_alt_rounded,
-                                count: completedCount,
-                                isSelected: current == 3,
-                                onTap: () => tabController.animateTo(3),
+                              const SizedBox(width: 3),
+                              Expanded(
+                                child: _RequestTabPill(
+                                  label: 'Completed',
+                                  icon: Icons.task_alt_rounded,
+                                  count: completedCount,
+                                  isSelected: current == 3,
+                                  onTap: () => tabController.animateTo(3),
+                                ),
                               ),
                             ],
                           ),
@@ -164,14 +169,16 @@ class _RequestTabPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final theme = Theme.of(context);
+    return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
         decoration: BoxDecoration(
           color: isSelected
-              ? Theme.of(context).colorScheme.surface
+              ? theme.colorScheme.surface
               : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           boxShadow: isSelected
@@ -184,49 +191,51 @@ class _RequestTabPill extends StatelessWidget {
                 ]
               : null,
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 13.5,
-              color: isSelected ? AppTheme.primaryColor : Colors.grey,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              maxLines: 1,
-              softWrap: false,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected
-                    ? Theme.of(context).colorScheme.onSurface
-                    : Colors.grey,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 13,
+                color: isSelected ? AppTheme.primaryColor : Colors.grey,
               ),
-            ),
-            if (count > 0) ...[
               const SizedBox(width: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   color: isSelected
-                      ? AppTheme.primaryColor
-                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(999),
+                      ? theme.colorScheme.onSurface
+                      : Colors.grey,
                 ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    color: isSelected ? Colors.white : Colors.grey.shade700,
+              ),
+              if (count > 0) ...[
+                const SizedBox(width: 4),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? AppTheme.primaryColor
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: isSelected ? Colors.white : Colors.grey.shade700,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
