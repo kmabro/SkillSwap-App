@@ -187,7 +187,7 @@ class _PillNavBar extends StatelessWidget {
         'Requests',
         pendingRequests
       ),
-      (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Messages', unreadChats),
+      (Icons.mail_outline_rounded, Icons.mail_rounded, 'Messages', unreadChats),
       (Icons.person_outline_rounded, Icons.person_rounded, 'Profile', 0),
     ];
 
@@ -196,16 +196,16 @@ class _PillNavBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(28),
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
             child: Container(
-              height: 66,
+              height: 60,
               decoration: BoxDecoration(
                 color: dark
                     ? AppTheme.darkSurface.withValues(alpha: 0.82)
                     : Colors.white.withValues(alpha: 0.88),
-                borderRadius: BorderRadius.circular(26),
+                borderRadius: BorderRadius.circular(28),
                 border: Border.all(
                   color: dark
                       ? Colors.white.withValues(alpha: 0.12)
@@ -232,7 +232,7 @@ class _PillNavBar extends StatelessWidget {
                       child: _PillNavItem(
                         icon: item.$1,
                         activeIcon: item.$2,
-                        label: item.$3,
+                        tooltip: item.$3,
                         badgeCount: item.$4,
                         selected: index == currentIndex,
                         onTap: () => onTap(index),
@@ -252,7 +252,7 @@ class _PillNavItem extends StatelessWidget {
   const _PillNavItem({
     required this.icon,
     required this.activeIcon,
-    required this.label,
+    required this.tooltip,
     required this.badgeCount,
     required this.selected,
     required this.onTap,
@@ -260,7 +260,7 @@ class _PillNavItem extends StatelessWidget {
 
   final IconData icon;
   final IconData activeIcon;
-  final String label;
+  final String tooltip;
   final int badgeCount;
   final bool selected;
   final VoidCallback onTap;
@@ -272,7 +272,7 @@ class _PillNavItem extends StatelessWidget {
 
     Widget iconWidget = Icon(
       selected ? activeIcon : icon,
-      size: selected ? 22 : 21,
+      size: selected ? 24 : 23,
       color: selected
           ? Colors.white
           : (isDark ? Colors.white60 : scheme.onSurface.withValues(alpha: 0.58)),
@@ -293,70 +293,47 @@ class _PillNavItem extends StatelessWidget {
       );
     }
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Center(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutCubic,
-          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          padding: EdgeInsets.symmetric(
-            horizontal: selected ? 12 : 8,
-            vertical: 4,
-          ),
-          decoration: BoxDecoration(
-            gradient: selected
-                ? const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFF7515D5),
-                      Color(0xFFA020F0),
-                    ],
-                  )
-                : null,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: AppTheme.primaryColor.withValues(alpha: 0.38),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedScale(
-                scale: selected ? 1.05 : 1.0,
-                duration: const Duration(milliseconds: 240),
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            width: selected ? 46 : 40,
+            height: selected ? 46 : 40,
+            decoration: BoxDecoration(
+              gradient: selected
+                  ? const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF7515D5),
+                        Color(0xFFA020F0),
+                      ],
+                    )
+                  : null,
+              shape: BoxShape.circle,
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: AppTheme.primaryColor.withValues(alpha: 0.40),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Center(
+              child: AnimatedScale(
+                scale: selected ? 1.06 : 1.0,
+                duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutBack,
                 child: iconWidget,
               ),
-              const SizedBox(height: 2),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 200),
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: selected
-                      ? Colors.white
-                      : (isDark
-                          ? Colors.white60
-                          : scheme.onSurface.withValues(alpha: 0.58)),
-                  letterSpacing: -0.1,
-                ),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
