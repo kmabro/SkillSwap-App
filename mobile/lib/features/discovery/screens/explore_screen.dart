@@ -908,67 +908,61 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 5),
                         SelfVouchBadge(uid: p.uid),
+                        if (p.location.trim().isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text('·',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.4))),
+                          ),
+                          Icon(Icons.location_on_outlined,
+                              size: 11.5,
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.5)),
+                          const SizedBox(width: 1),
+                          Flexible(
+                            child: Text(
+                              p.location.trim(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.colorScheme.onSurface
+                                    .withValues(alpha: 0.65),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
-                    // Location and languages in short
-                    if (p.location.trim().isNotEmpty || p.languages.isNotEmpty) ...[
-                      const SizedBox(height: 3),
+                    if (p.languages.isNotEmpty) ...[
+                      const SizedBox(height: 2),
                       Row(
                         children: [
-                          if (p.location.trim().isNotEmpty) ...[
-                            Icon(Icons.location_on_outlined,
-                                size: 11.5,
+                          Icon(Icons.translate_rounded,
+                              size: 11,
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.45)),
+                          const SizedBox(width: 3),
+                          Flexible(
+                            child: Text(
+                              p.languages.keys.take(2).join(', ') +
+                                  (p.languages.length > 2
+                                      ? ' +${p.languages.length - 2}'
+                                      : ''),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5,
                                 color: theme.colorScheme.onSurface
-                                    .withValues(alpha: 0.5)),
-                            const SizedBox(width: 2),
-                            Flexible(
-                              child: Text(
-                                p.location.trim(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: theme.colorScheme.onSurface
-                                      .withValues(alpha: 0.65),
-                                ),
+                                    .withValues(alpha: 0.55),
                               ),
                             ),
-                          ],
-                          if (p.location.trim().isNotEmpty &&
-                              p.languages.isNotEmpty) ...[
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 5),
-                              child: Text('•',
-                                  style: TextStyle(
-                                      fontSize: 10,
-                                      color: theme.colorScheme.onSurface
-                                          .withValues(alpha: 0.4))),
-                            ),
-                          ],
-                          if (p.languages.isNotEmpty) ...[
-                            Icon(Icons.translate_rounded,
-                                size: 11.5,
-                                color: theme.colorScheme.onSurface
-                                    .withValues(alpha: 0.5)),
-                            const SizedBox(width: 3),
-                            Flexible(
-                              child: Text(
-                                p.languages.keys.take(2).join(', ') +
-                                    (p.languages.length > 2
-                                        ? ' +${p.languages.length - 2}'
-                                        : ''),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: theme.colorScheme.onSurface
-                                      .withValues(alpha: 0.65),
-                                ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ],
                       ),
                     ],
@@ -980,18 +974,25 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
+                        horizontal: 8, vertical: 3.5),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         colors: [Color(0xFF7515D5), Color(0xFF9333EA)],
                       ),
                       borderRadius: BorderRadius.circular(999),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF7515D5).withValues(alpha: 0.25),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(Icons.bolt_rounded,
-                            size: 13, color: Colors.amber),
+                            size: 12.5, color: Colors.amber),
                         const SizedBox(width: 2),
                         Text(
                           '$_liveStrength% Match',
@@ -999,30 +1000,38 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                             color: Colors.white,
                             fontWeight: FontWeight.w800,
                             fontSize: 10.5,
+                            letterSpacing: 0.2,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.star_rounded,
-                          size: 13, color: AppTheme.warningColor),
-                      const SizedBox(width: 2),
-                      Text(
-                        p.averageRating != null
-                            ? p.averageRating!.toStringAsFixed(1)
-                            : '—',
-                        style: TextStyle(
-                            fontSize: 11,
+                  const SizedBox(height: 4),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppTheme.warningColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.star_rounded,
+                            size: 12, color: AppTheme.warningColor),
+                        const SizedBox(width: 2),
+                        Text(
+                          p.averageRating != null
+                              ? p.averageRating!.toStringAsFixed(1)
+                              : '—',
+                          style: const TextStyle(
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w700,
-                            color: p.averageRating != null
-                                ? null
-                                : AppTheme.warningColor),
-                      ),
-                    ],
+                            color: AppTheme.warningColor,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -1031,147 +1040,234 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
 
           const SizedBox(height: 10),
 
-          // Reciprocal Exchange summary box (clean, compact, centered arrow, inline selectors only if multiple)
+          // Reciprocal Exchange summary box (clean, modern skill pods with centered swap badge)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: theme.brightness == Brightness.dark
-                  ? Colors.white.withValues(alpha: 0.04)
-                  : Colors.black.withValues(alpha: 0.03),
-              borderRadius: BorderRadius.circular(12),
+                  ? Colors.white.withValues(alpha: 0.03)
+                  : theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: theme.brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+              ),
             ),
             child: Row(
               children: [
+                // Left Pod: You Teach
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'YOU TEACH',
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.primaryColor,
-                          letterSpacing: 0.4,
-                        ),
+                      const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.school_rounded,
+                              size: 11, color: AppTheme.primaryColor),
+                          SizedBox(width: 3),
+                          Text(
+                            'YOU TEACH',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.primaryColor,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 5),
                       if (distinctTeach.length > 1)
-                        Theme(
-                          data: theme.copyWith(canvasColor: theme.cardColor),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: currentTeach.skillId,
-                              isDense: true,
-                              icon: const Icon(Icons.arrow_drop_down_rounded,
-                                  size: 18, color: AppTheme.primaryColor),
-                              items: [
-                                for (final s in distinctTeach)
-                                  DropdownMenuItem(
-                                    value: s.skillId,
-                                    child: Text(
-                                      s.displayLabel,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryColor.withValues(alpha: 0.07),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                                color: AppTheme.primaryColor
+                                    .withValues(alpha: 0.25)),
+                          ),
+                          child: Theme(
+                            data: theme.copyWith(canvasColor: theme.cardColor),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: currentTeach.skillId,
+                                isDense: true,
+                                icon: const Icon(Icons.arrow_drop_down_rounded,
+                                    size: 18, color: AppTheme.primaryColor),
+                                items: [
+                                  for (final s in distinctTeach)
+                                    DropdownMenuItem(
+                                      value: s.skillId,
+                                      child: Text(
+                                        s.displayLabel,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700),
+                                      ),
                                     ),
-                                  ),
-                              ],
-                              onChanged: (v) {
-                                if (v == null) return;
-                                setState(() {
-                                  _teachId = v;
-                                  final next = widget.result.pairs.firstWhere(
-                                    (p) => p.teachSkill.skillId == v,
-                                    orElse: () => widget.result.pairs.first,
-                                  );
-                                  _receiveId = next.receiveSkill.skillId;
-                                });
-                              },
+                                ],
+                                onChanged: (v) {
+                                  if (v == null) return;
+                                  setState(() {
+                                    _teachId = v;
+                                    final next = widget.result.pairs.firstWhere(
+                                      (p) => p.teachSkill.skillId == v,
+                                      orElse: () => widget.result.pairs.first,
+                                    );
+                                    _receiveId = next.receiveSkill.skillId;
+                                  });
+                                },
+                              ),
                             ),
                           ),
                         )
                       else
-                        Text(
-                          teachText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w700),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryColor.withValues(alpha: 0.07),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                                color: AppTheme.primaryColor
+                                    .withValues(alpha: 0.20)),
+                          ),
+                          child: Text(
+                            teachText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
                         ),
                     ],
                   ),
                 ),
+
+                // Center floating swap badge
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Container(
-                    padding: const EdgeInsets.all(5),
+                    width: 32,
+                    height: 32,
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryColor.withValues(alpha: 0.08),
+                      color: theme.colorScheme.surface,
                       shape: BoxShape.circle,
+                      border: Border.all(
+                        color: theme.colorScheme.outlineVariant
+                            .withValues(alpha: 0.6),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.05),
+                          blurRadius: 4,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
                     ),
-                    child: const Icon(Icons.swap_horiz_rounded,
-                        size: 16, color: AppTheme.primaryColor),
+                    child: const Center(
+                      child: Icon(Icons.swap_horiz_rounded,
+                          size: 17, color: AppTheme.primaryColor),
+                    ),
                   ),
                 ),
+
+                // Right Pod: They Teach
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'THEY TEACH',
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.secondaryColor,
-                          letterSpacing: 0.4,
-                        ),
+                      const Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'THEY TEACH',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.secondaryColor,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                          SizedBox(width: 3),
+                          Icon(Icons.auto_awesome_rounded,
+                              size: 11, color: AppTheme.secondaryColor),
+                        ],
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 5),
                       if (matchingReceive.length > 1)
-                        Theme(
-                          data: theme.copyWith(canvasColor: theme.cardColor),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: _effectivePair.receiveSkill.skillId,
-                              isDense: true,
-                              alignment: AlignmentDirectional.centerEnd,
-                              icon: const Icon(Icons.arrow_drop_down_rounded,
-                                  size: 18, color: AppTheme.secondaryColor),
-                              items: [
-                                for (final s in matchingReceive)
-                                  DropdownMenuItem(
-                                    value: s.skillId,
-                                    child: Text(
-                                      s.displayLabel,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.end,
-                                      style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppTheme.secondaryColor
+                                .withValues(alpha: 0.07),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                                color: AppTheme.secondaryColor
+                                    .withValues(alpha: 0.25)),
+                          ),
+                          child: Theme(
+                            data: theme.copyWith(canvasColor: theme.cardColor),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: _effectivePair.receiveSkill.skillId,
+                                isDense: true,
+                                alignment: AlignmentDirectional.centerEnd,
+                                icon: const Icon(Icons.arrow_drop_down_rounded,
+                                    size: 18, color: AppTheme.secondaryColor),
+                                items: [
+                                  for (final s in matchingReceive)
+                                    DropdownMenuItem(
+                                      value: s.skillId,
+                                      child: Text(
+                                        s.displayLabel,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.end,
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700),
+                                      ),
                                     ),
-                                  ),
-                              ],
-                              onChanged: (v) {
-                                if (v == null) return;
-                                setState(() {
-                                  _receiveId = v;
-                                });
-                              },
+                                ],
+                                onChanged: (v) {
+                                  if (v == null) return;
+                                  setState(() {
+                                    _receiveId = v;
+                                  });
+                                },
+                              ),
                             ),
                           ),
                         )
                       else
-                        Text(
-                          receiveText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w700),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: AppTheme.secondaryColor
+                                .withValues(alpha: 0.07),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                                color: AppTheme.secondaryColor
+                                    .withValues(alpha: 0.20)),
+                          ),
+                          child: Text(
+                            receiveText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
                         ),
                     ],
                   ),
@@ -1188,12 +1284,12 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
               Expanded(
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 5),
+                    visualDensity: VisualDensity.standard,
+                    padding: const EdgeInsets.symmetric(vertical: 9),
                     backgroundColor: AppTheme.primaryColor,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
+                        borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
                   ),
                   onPressed: () => showSwapProposalSheet(
                     context,
@@ -1202,30 +1298,34 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                     preselectedTheirSkillId: pair.receiveSkill.skillId,
                     preselectedMySkillId: pair.teachSkill.skillId,
                   ),
-                  icon: const Icon(Icons.swap_horiz_rounded, size: 14),
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 16),
                   label: const Text(
                     'Propose Swap',
                     style:
-                        TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  visualDensity: VisualDensity.standard,
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 9),
+                  side: BorderSide(
+                    color: theme.colorScheme.outlineVariant
+                        .withValues(alpha: 0.8),
+                  ),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: () => context.push('/chat/${p.uid}'),
                 icon:
-                    const Icon(Icons.chat_bubble_outline_rounded, size: 13),
+                    const Icon(Icons.chat_bubble_outline_rounded, size: 14),
                 label: const Text(
                   'Chat',
                   style:
-                      TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
               ),
             ],
