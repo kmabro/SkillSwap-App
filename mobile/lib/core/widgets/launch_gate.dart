@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 
 import '../../app.dart';
-import '../../features/auth/screens/splash_lottie_screen.dart';
 import '../../services/firebase/firebase_bootstrap.dart';
 import '../../services/firebase/firebase_providers.dart';
 import '../../services/notifications/drawer_notification_service.dart';
@@ -43,7 +42,6 @@ class _LaunchGateState extends State<LaunchGate> {
   static const _startupBudget = Duration(seconds: 20);
 
   FirebaseBootstrap? _bootstrap;
-  bool _revealDone = false;
   bool _nativeSplashRemoved = false;
 
   @override
@@ -89,6 +87,7 @@ class _LaunchGateState extends State<LaunchGate> {
     // Publish the backend BEFORE the app mounts: every repository provider
     // reads it on first build.
     if (!result.failed) installFirebaseBootstrap(result);
+    _removeNativeSplash();
     setState(() => _bootstrap = result);
 
     if (!result.failed) _startBackgroundServices(result);
@@ -111,9 +110,6 @@ class _LaunchGateState extends State<LaunchGate> {
     resetFirebaseBootstrap();
     setState(() {
       _bootstrap = null;
-      // Keep the reveal marked done: the gate must not wait for the animation
-      // again before it can accept the retried result.
-      _revealDone = true;
     });
     _start();
   }
@@ -122,16 +118,18 @@ class _LaunchGateState extends State<LaunchGate> {
   Widget build(BuildContext context) {
     final bootstrap = _bootstrap;
 
-    // Splash: shown until BOTH the reveal has played and startup finished.
-    if (bootstrap == null || !_revealDone) {
+    if (bootstrap == null) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.dark,
-        home: SplashLottieScreen(
-          waiting: _revealDone && bootstrap == null,
-          onFinished: () {
-            if (mounted) setState(() => _revealDone = true);
-          },
+        theme: AppTheme.light,
+        home: const Scaffold(
+          backgroundColor: AppTheme.backgroundColor,
+          body: Center(
+            child: CircularProgressIndicator(
+              strokeWidth: 3,
+              color: AppTheme.primaryColor,
+            ),
+          ),
         ),
       );
     }

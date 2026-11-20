@@ -102,7 +102,10 @@ class _RouterRefresh extends ChangeNotifier {
 /// on the right branch and avoid a flash of the welcome screen for signed-in
 /// users. The redirect below still has the final say (unverified → /verify-email,
 /// admin → /admin).
-String _startLocation(Ref ref) => '/welcome';
+String _startLocation(Ref ref) {
+  final user = ref.read(authStateProvider).value;
+  return user != null ? '/home' : '/welcome';
+}
 
 /// App routes. Auth state drives the redirect: signed-out → welcome/login;
 /// signed-in but unverified → verify-email; admins → the admin area only
@@ -158,7 +161,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (!verified) {
         return loc == '/verify-email' ? null : '/verify-email';
       }
-      if (loc == '/welcome') return null;
       if (loggingIn || loc == '/verify-email') {
         return isAdmin ? '/admin' : '/home';
       }
