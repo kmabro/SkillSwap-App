@@ -893,22 +893,20 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                       style: const TextStyle(
                           fontWeight: FontWeight.w800, fontSize: 14),
                     ),
-                    const SizedBox(height: 1),
+                    const SizedBox(height: 2),
+                    // Line 1: @username · Location
                     Row(
                       children: [
-                        Flexible(
-                          child: Text(
-                            '@${p.username}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.55),
-                            ),
+                        Text(
+                          '@${p.username}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.60),
                           ),
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 4),
                         SelfVouchBadge(uid: p.uid),
                         if (p.location.trim().isNotEmpty) ...[
                           Padding(
@@ -922,7 +920,7 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                           Icon(Icons.location_on_outlined,
                               size: 11.5,
                               color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.5)),
+                                  .withValues(alpha: 0.55)),
                           const SizedBox(width: 1),
                           Flexible(
                             child: Text(
@@ -937,35 +935,34 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                             ),
                           ),
                         ],
-                        if (p.languages.isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: Text('·',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: theme.colorScheme.onSurface
-                                        .withValues(alpha: 0.4))),
-                          ),
+                      ],
+                    ),
+                    // Line 2: Languages
+                    if (p.languages.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
                           Icon(Icons.translate_rounded,
-                              size: 11,
+                              size: 11.5,
                               color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.45)),
-                          const SizedBox(width: 2),
-                          Flexible(
+                                  .withValues(alpha: 0.55)),
+                          const SizedBox(width: 3),
+                          Expanded(
                             child: Text(
-                              p.languages.keys.take(2).join(', '),
+                              p.languages.keys.join(', '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
                                 color: theme.colorScheme.onSurface
                                     .withValues(alpha: 0.65),
                               ),
                             ),
                           ),
                         ],
-                      ],
-                    ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1054,214 +1051,211 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                     : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
               ),
             ),
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                // Left Pod: You Teach
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'YOU TEACH',
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.primaryColor,
-                          letterSpacing: 0.5,
-                        ),
+                // Headers Row
+                const Row(
+                  children: [
+                    Text(
+                      'YOU TEACH',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.primaryColor,
+                        letterSpacing: 0.5,
                       ),
-                      const SizedBox(height: 5),
-                      if (distinctTeach.length > 1)
-                        Container(
-                          height: 36,
-                          alignment: Alignment.centerLeft,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryColor.withValues(alpha: 0.07),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                                color: AppTheme.primaryColor
-                                    .withValues(alpha: 0.25)),
-                          ),
-                          child: Theme(
-                            data: theme.copyWith(canvasColor: theme.cardColor),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                value: currentTeach.skillId,
-                                isExpanded: true,
-                                isDense: true,
-                                icon: const Icon(Icons.arrow_drop_down_rounded,
-                                    size: 18, color: AppTheme.primaryColor),
-                                items: [
-                                  for (final s in distinctTeach)
-                                    DropdownMenuItem(
-                                      value: s.skillId,
-                                      child: Text(
-                                        s.displayLabel,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700),
-                                      ),
-                                    ),
-                                ],
-                                onChanged: (v) {
-                                  if (v == null) return;
-                                  setState(() {
-                                    _teachId = v;
-                                    final next = widget.result.pairs.firstWhere(
-                                      (p) => p.teachSkill.skillId == v,
-                                      orElse: () => widget.result.pairs.first,
-                                    );
-                                    _receiveId = next.receiveSkill.skillId;
-                                  });
-                                },
+                    ),
+                    Spacer(),
+                    Text(
+                      'THEY TEACH',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.secondaryColor,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                // Skills & Centered Swap Icon Row
+                Row(
+                  children: [
+                    // Left Skill Pod: You Teach
+                    Expanded(
+                      child: distinctTeach.length > 1
+                          ? Container(
+                              height: 36,
+                              alignment: Alignment.centerLeft,
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              decoration: BoxDecoration(
+                                color: AppTheme.primaryColor.withValues(alpha: 0.07),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                    color: AppTheme.primaryColor
+                                        .withValues(alpha: 0.25)),
+                              ),
+                              child: Theme(
+                                data: theme.copyWith(canvasColor: theme.cardColor),
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<String>(
+                                    value: currentTeach.skillId,
+                                    isExpanded: true,
+                                    isDense: true,
+                                    icon: const Icon(Icons.arrow_drop_down_rounded,
+                                        size: 18, color: AppTheme.primaryColor),
+                                    items: [
+                                      for (final s in distinctTeach)
+                                        DropdownMenuItem(
+                                          value: s.skillId,
+                                          child: Text(
+                                            s.displayLabel,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700),
+                                          ),
+                                        ),
+                                    ],
+                                    onChanged: (v) {
+                                      if (v == null) return;
+                                      setState(() {
+                                        _teachId = v;
+                                        final next = widget.result.pairs.firstWhere(
+                                          (p) => p.teachSkill.skillId == v,
+                                          orElse: () => widget.result.pairs.first,
+                                        );
+                                        _receiveId = next.receiveSkill.skillId;
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Container(
+                              height: 36,
+                              alignment: Alignment.centerLeft,
+                              padding: const EdgeInsets.symmetric(horizontal: 9),
+                              decoration: BoxDecoration(
+                                color: AppTheme.primaryColor.withValues(alpha: 0.07),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                    color: AppTheme.primaryColor
+                                        .withValues(alpha: 0.20)),
+                              ),
+                              child: Text(
+                                teachText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w700),
                               ),
                             ),
-                          ),
-                        )
-                      else
-                        Container(
-                          height: 36,
-                          alignment: Alignment.centerLeft,
-                          padding: const EdgeInsets.symmetric(horizontal: 9),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryColor.withValues(alpha: 0.07),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                                color: AppTheme.primaryColor
-                                    .withValues(alpha: 0.20)),
-                          ),
-                          child: Text(
-                            teachText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-
-                // Center floating swap badge
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: theme.colorScheme.outlineVariant
-                            .withValues(alpha: 0.6),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 4,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
                     ),
-                    child: const Center(
-                      child: Icon(Icons.swap_horiz_rounded,
-                          size: 17, color: AppTheme.primaryColor),
-                    ),
-                  ),
-                ),
 
-                // Right Pod: They Teach
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'THEY TEACH',
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.secondaryColor,
-                          letterSpacing: 0.5,
+                    // Center floating swap badge (centered between the two skill pods)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant
+                                .withValues(alpha: 0.6),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.05),
+                              blurRadius: 3,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        child: const Center(
+                          child: Icon(Icons.swap_horiz_rounded,
+                              size: 16, color: AppTheme.primaryColor),
                         ),
                       ),
-                      const SizedBox(height: 5),
-                      if (matchingReceive.length > 1)
-                        Container(
-                          height: 36,
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          decoration: BoxDecoration(
-                            color: AppTheme.secondaryColor
-                                .withValues(alpha: 0.07),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
+                    ),
+
+                    // Right Skill Pod: They Teach
+                    Expanded(
+                      child: matchingReceive.length > 1
+                          ? Container(
+                              height: 36,
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              decoration: BoxDecoration(
                                 color: AppTheme.secondaryColor
-                                    .withValues(alpha: 0.25)),
-                          ),
-                          child: Theme(
-                            data: theme.copyWith(canvasColor: theme.cardColor),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                value: _effectivePair.receiveSkill.skillId,
-                                isExpanded: true,
-                                isDense: true,
-                                alignment: AlignmentDirectional.centerEnd,
-                                icon: const Icon(Icons.arrow_drop_down_rounded,
-                                    size: 18, color: AppTheme.secondaryColor),
-                                items: [
-                                  for (final s in matchingReceive)
-                                    DropdownMenuItem(
-                                      value: s.skillId,
-                                      child: Text(
-                                        s.displayLabel,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.end,
-                                        style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700),
-                                      ),
-                                    ),
-                                ],
-                                onChanged: (v) {
-                                  if (v == null) return;
-                                  setState(() {
-                                    _receiveId = v;
-                                  });
-                                },
+                                    .withValues(alpha: 0.07),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                    color: AppTheme.secondaryColor
+                                        .withValues(alpha: 0.25)),
+                              ),
+                              child: Theme(
+                                data: theme.copyWith(canvasColor: theme.cardColor),
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<String>(
+                                    value: _effectivePair.receiveSkill.skillId,
+                                    isExpanded: true,
+                                    isDense: true,
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    icon: const Icon(Icons.arrow_drop_down_rounded,
+                                        size: 18, color: AppTheme.secondaryColor),
+                                    items: [
+                                      for (final s in matchingReceive)
+                                        DropdownMenuItem(
+                                          value: s.skillId,
+                                          child: Text(
+                                            s.displayLabel,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.end,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700),
+                                          ),
+                                        ),
+                                    ],
+                                    onChanged: (v) {
+                                      if (v == null) return;
+                                      setState(() {
+                                        _receiveId = v;
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Container(
+                              height: 36,
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.symmetric(horizontal: 9),
+                              decoration: BoxDecoration(
+                                color: AppTheme.secondaryColor
+                                    .withValues(alpha: 0.07),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                    color: AppTheme.secondaryColor
+                                        .withValues(alpha: 0.20)),
+                              ),
+                              child: Text(
+                                receiveText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w700),
                               ),
                             ),
-                          ),
-                        )
-                      else
-                        Container(
-                          height: 36,
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.symmetric(horizontal: 9),
-                          decoration: BoxDecoration(
-                            color: AppTheme.secondaryColor
-                                .withValues(alpha: 0.07),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                                color: AppTheme.secondaryColor
-                                    .withValues(alpha: 0.20)),
-                          ),
-                          child: Text(
-                            receiveText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                            style: const TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1372,40 +1366,76 @@ class _ExploreUserCard extends ConsumerWidget {
                       style: const TextStyle(
                           fontWeight: FontWeight.w800, fontSize: 14),
                     ),
-                    const SizedBox(height: 1),
+                    const SizedBox(height: 2),
+                    // Line 1: @username · Location
                     Row(
                       children: [
-                        Flexible(
-                          child: Text(
-                            '@${profile.username}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.55),
-                            ),
+                        Text(
+                          '@${profile.username}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.60),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 4),
                         SelfVouchBadge(uid: profile.uid),
-                        if (profile.location.isNotEmpty) ...[
-                          const SizedBox(width: 6),
+                        if (profile.location.trim().isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text('·',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.4))),
+                          ),
+                          Icon(Icons.location_on_outlined,
+                              size: 11.5,
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.55)),
+                          const SizedBox(width: 1),
                           Flexible(
                             child: Text(
-                              '📍 ${profile.location}',
+                              profile.location.trim(),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 10.5,
+                                fontSize: 11,
                                 color: theme.colorScheme.onSurface
-                                    .withValues(alpha: 0.50),
+                                    .withValues(alpha: 0.65),
                               ),
                             ),
                           ),
                         ],
                       ],
                     ),
+                    // Line 2: Languages
+                    if (profile.languages.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Icon(Icons.translate_rounded,
+                              size: 11.5,
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.55)),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              profile.languages.keys.join(', '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
+                                color: theme.colorScheme.onSurface
+                                    .withValues(alpha: 0.65),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1448,28 +1478,6 @@ class _ExploreUserCard extends ConsumerWidget {
             ],
           ),
 
-          // Languages spoken (if available)
-          if (profile.languages.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                const Text('🗣️ ', style: TextStyle(fontSize: 11)),
-                Expanded(
-                  child: Text(
-                    profile.languages.keys.take(3).join(', '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface
-                          .withValues(alpha: 0.65),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
 
           // Skills preview: Offers & Wants
           if (teaches.isNotEmpty || wants.isNotEmpty) ...[
