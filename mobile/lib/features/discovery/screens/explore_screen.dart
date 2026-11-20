@@ -937,35 +937,35 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                             ),
                           ),
                         ],
-                      ],
-                    ),
-                    if (p.languages.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
+                        if (p.languages.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text('·',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.4))),
+                          ),
                           Icon(Icons.translate_rounded,
                               size: 11,
                               color: theme.colorScheme.onSurface
                                   .withValues(alpha: 0.45)),
-                          const SizedBox(width: 3),
+                          const SizedBox(width: 2),
                           Flexible(
                             child: Text(
-                              p.languages.keys.take(2).join(', ') +
-                                  (p.languages.length > 2
-                                      ? ' +${p.languages.length - 2}'
-                                      : ''),
+                              p.languages.keys.take(2).join(', '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 10.5,
                                 color: theme.colorScheme.onSurface
-                                    .withValues(alpha: 0.55),
+                                    .withValues(alpha: 0.65),
                               ),
                             ),
                           ),
                         ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -1062,28 +1062,21 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.school_rounded,
-                              size: 11, color: AppTheme.primaryColor),
-                          SizedBox(width: 3),
-                          Text(
-                            'YOU TEACH',
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.primaryColor,
-                              letterSpacing: 0.4,
-                            ),
-                          ),
-                        ],
+                      const Text(
+                        'YOU TEACH',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.primaryColor,
+                          letterSpacing: 0.5,
+                        ),
                       ),
                       const SizedBox(height: 5),
                       if (distinctTeach.length > 1)
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
+                          height: 36,
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
                           decoration: BoxDecoration(
                             color: AppTheme.primaryColor.withValues(alpha: 0.07),
                             borderRadius: BorderRadius.circular(8),
@@ -1096,6 +1089,7 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                             child: DropdownButtonHideUnderline(
                               child: DropdownButton<String>(
                                 value: currentTeach.skillId,
+                                isExpanded: true,
                                 isDense: true,
                                 icon: const Icon(Icons.arrow_drop_down_rounded,
                                     size: 18, color: AppTheme.primaryColor),
@@ -1105,6 +1099,7 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                                       value: s.skillId,
                                       child: Text(
                                         s.displayLabel,
+                                        maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                             fontSize: 12,
@@ -1129,8 +1124,9 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                         )
                       else
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 9, vertical: 5),
+                          height: 36,
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(horizontal: 9),
                           decoration: BoxDecoration(
                             color: AppTheme.primaryColor.withValues(alpha: 0.07),
                             borderRadius: BorderRadius.circular(8),
@@ -1184,29 +1180,21 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'THEY TEACH',
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.secondaryColor,
-                              letterSpacing: 0.4,
-                            ),
-                          ),
-                          SizedBox(width: 3),
-                          Icon(Icons.auto_awesome_rounded,
-                              size: 11, color: AppTheme.secondaryColor),
-                        ],
+                      const Text(
+                        'THEY TEACH',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.secondaryColor,
+                          letterSpacing: 0.5,
+                        ),
                       ),
                       const SizedBox(height: 5),
                       if (matchingReceive.length > 1)
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
+                          height: 36,
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
                           decoration: BoxDecoration(
                             color: AppTheme.secondaryColor
                                 .withValues(alpha: 0.07),
@@ -1220,6 +1208,7 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                             child: DropdownButtonHideUnderline(
                               child: DropdownButton<String>(
                                 value: _effectivePair.receiveSkill.skillId,
+                                isExpanded: true,
                                 isDense: true,
                                 alignment: AlignmentDirectional.centerEnd,
                                 icon: const Icon(Icons.arrow_drop_down_rounded,
@@ -1230,6 +1219,7 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                                       value: s.skillId,
                                       child: Text(
                                         s.displayLabel,
+                                        maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         textAlign: TextAlign.end,
                                         style: const TextStyle(
@@ -1250,8 +1240,9 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                         )
                       else
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 9, vertical: 5),
+                          height: 36,
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.symmetric(horizontal: 9),
                           decoration: BoxDecoration(
                             color: AppTheme.secondaryColor
                                 .withValues(alpha: 0.07),
@@ -1278,57 +1269,58 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
 
           const SizedBox(height: 10),
 
-          // Compact Action Buttons
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.standard,
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    backgroundColor: AppTheme.primaryColor,
+          // Compact Action Buttons with fixed height
+          SizedBox(
+            height: 38,
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 0),
+                      backgroundColor: AppTheme.primaryColor,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                      elevation: 0,
+                    ),
+                    onPressed: () => showSwapProposalSheet(
+                      context,
+                      ref,
+                      p,
+                      preselectedTheirSkillId: pair.receiveSkill.skillId,
+                      preselectedMySkillId: pair.teachSkill.skillId,
+                    ),
+                    icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                    label: const Text(
+                      'Propose Swap',
+                      style:
+                          TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 0),
+                    side: BorderSide(
+                      color: theme.colorScheme.outlineVariant
+                          .withValues(alpha: 0.8),
+                    ),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12)),
-                    elevation: 0,
                   ),
-                  onPressed: () => showSwapProposalSheet(
-                    context,
-                    ref,
-                    p,
-                    preselectedTheirSkillId: pair.receiveSkill.skillId,
-                    preselectedMySkillId: pair.teachSkill.skillId,
-                  ),
-                  icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                  onPressed: () => context.push('/chat/${p.uid}'),
+                  icon:
+                      const Icon(Icons.chat_bubble_outline_rounded, size: 14),
                   label: const Text(
-                    'Propose Swap',
+                    'Chat',
                     style:
-                        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.standard,
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 9),
-                  side: BorderSide(
-                    color: theme.colorScheme.outlineVariant
-                        .withValues(alpha: 0.8),
-                  ),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: () => context.push('/chat/${p.uid}'),
-                icon:
-                    const Icon(Icons.chat_bubble_outline_rounded, size: 14),
-                label: const Text(
-                  'Chat',
-                  style:
-                      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
