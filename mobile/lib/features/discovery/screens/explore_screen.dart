@@ -870,14 +870,19 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(13),
       radius: 18,
-      onTap: () => context.push('/users/${p.uid}'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Top Row: Avatar with green dot, Name, rating, match score
           Row(
             children: [
-              UserAvatar(profile: p, radius: 21, showOnlineDot: true),
+              GestureDetector(
+                onTap: () => context.push('/users/${p.uid}'),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: UserAvatar(profile: p, radius: 21, showOnlineDot: true),
+                ),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -1252,14 +1257,19 @@ class _ExploreUserCard extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       radius: 16,
-      onTap: () => context.push('/users/${profile.uid}'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               // Avatar with strict real-time green online dot
-              UserAvatar(profile: profile, radius: 21, showOnlineDot: true),
+              GestureDetector(
+                onTap: () => context.push('/users/${profile.uid}'),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: UserAvatar(profile: profile, radius: 21, showOnlineDot: true),
+                ),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
