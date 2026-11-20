@@ -18,7 +18,6 @@ import '../../../domain/models/exchange_request.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../../services/popular_categories_service.dart';
 import '../../../services/repository_providers.dart';
-import '../widgets/dashboard_extras.dart';
 
 /// Home — the app's front door. A gradient hero header (greeting, avatar,
 /// availability, profile strength) flows into quick stats, a matches CTA
@@ -32,8 +31,6 @@ class HomeScreen extends ConsumerWidget {
     final unreadNotifications =
         ref.watch(unreadNotificationsCountProvider).value ?? 0;
     final incoming = ref.watch(incomingRequestsProvider).value ?? const [];
-    final outgoing = ref.watch(outgoingRequestsProvider).value ?? const [];
-    final allRequests = [...incoming, ...outgoing];
 
     if (me == null || me.name.trim().isEmpty) {
       return const Scaffold(body: _HomeBootGate());
@@ -57,29 +54,11 @@ class HomeScreen extends ConsumerWidget {
               _HeroHeader(me: me, unreadNotifications: unreadNotifications),
               const SizedBox(height: 14),
               _QuickStats(incoming: incoming, me: me),
-              const SizedBox(height: 10),
-              _StreakPill(requests: allRequests),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               // AI Matchmaker: always featured on Home to guide users into Explore Matches
               const _MatchesBanner(),
               const SizedBox(height: 14),
               const _DashActions(),
-              if (allRequests.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                WeeklySummaryCard(requests: allRequests, myUid: me.uid),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: RecentFeedbackCard(myUid: me.uid),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: RecentActivityCard(
-                    requests: allRequests,
-                    myUid: me.uid,
-                    onOpen: (r) => context.push('/requests/${r.id}'),
-                  ),
-                ),
-              ],
               const SizedBox(height: 16),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,130 +85,6 @@ class HomeScreen extends ConsumerWidget {
 }
 
 // ─────────────────────────────────────────────────────────── quick search ──
-
-// ───────────────────────────────────────────────────── streaks & goals ──
-
-/// "🔥 3-week exchange streak · weekly goal reached" — computed live from
-/// the user's completed exchanges (Monday-based weeks).
-class _StreakPill extends StatelessWidget {
-  const _StreakPill({required this.requests});
-
-  final List<ExchangeRequest> requests;
-
-  static DateTime _weekStart(DateTime d) =>
-      DateTime(d.year, d.month, d.day - (d.weekday - 1));
-
-  @override
-  Widget build(BuildContext context) {
-    final completedAts = <DateTime>[
-      for (final r in requests)
-        if (r.status == RequestStatus.completed && r.sessionCompletedAt != null)
-          r.sessionCompletedAt!.toLocal(),
-    ];
-    if (completedAts.isEmpty) return const SizedBox.shrink();
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final thisWeek = _weekStart(DateTime.now());
-    final weeksWithActivity = <DateTime>{
-      for (final d in completedAts) _weekStart(d),
-    };
-
-    var streak = 0;
-    var cursor = weeksWithActivity.contains(thisWeek)
-        ? thisWeek
-        : thisWeek.add(const Duration(days: -7));
-    while (weeksWithActivity.contains(cursor)) {
-      streak++;
-      cursor = cursor.add(const Duration(days: -7));
-    }
-
-    const goal = 1;
-    final thisWeekCount =
-        completedAts.where((d) => _weekStart(d) == thisWeek).length;
-    final goalProgress = thisWeekCount >= goal;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isDark
-              ? AppTheme.darkSurface.withValues(alpha: 0.85)
-              : Colors.white.withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.12)
-                : AppTheme.primaryColor.withValues(alpha: 0.15),
-            width: 1.1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.20 : 0.06),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: streak > 0
-                      ? [const Color(0xFFFF8A70), const Color(0xFFFFB547)]
-                      : [AppTheme.primaryColor, AppTheme.secondaryColor],
-                ),
-              ),
-              child: Text(
-                streak > 0 ? '🔥' : '🎯',
-                style: const TextStyle(fontSize: 11),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              streak > 1
-                  ? '$streak-week exchange streak'
-                  : 'Weekly exchange streak',
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(width: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: goalProgress
-                    ? AppTheme.successColor.withValues(alpha: 0.14)
-                    : AppTheme.primaryColor.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: goalProgress
-                      ? AppTheme.successColor.withValues(alpha: 0.35)
-                      : AppTheme.primaryColor.withValues(alpha: 0.25),
-                  width: 0.8,
-                ),
-              ),
-              child: Text(
-                goalProgress
-                    ? 'Goal reached 🎉'
-                    : '$thisWeekCount/$goal to goal',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  color: goalProgress
-                      ? AppTheme.successColor
-                      : AppTheme.primaryColor,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 // ─────────────────────────────────────────────────────────────────── hero ──
 
