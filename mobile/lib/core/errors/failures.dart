@@ -1,5 +1,5 @@
 /// Typed failures so UI code never string-matches exceptions.
-sealed class Failure {
+sealed class Failure implements Exception {
   const Failure(this.message, {this.code});
 
   final String message;

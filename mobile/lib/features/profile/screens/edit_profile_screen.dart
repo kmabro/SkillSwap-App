@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/widgets/user_widgets.dart';
 import '../../../domain/enums.dart';
+import '../../../domain/logic/attachment_util.dart';
 import '../../../services/repository_providers.dart';
 
 const List<String> kCommonLanguages = [
@@ -85,14 +86,22 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final uid = ref.read(currentUidProvider);
     if (uid == null) return;
     try {
-      final picked = await ImagePicker()
-          .pickImage(source: ImageSource.gallery, imageQuality: 85);
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        maxHeight: 1200,
+        imageQuality: 85,
+      );
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty) return;
       setState(() => _uploadingAvatar = true);
+      final fileName = picked.name.isNotEmpty
+          ? picked.name
+          : 'avatar.${AttachmentUtil.detectImageExtension(bytes)}';
       await ref
           .read(userRepositoryProvider)
-          .uploadAvatar(uid, bytes, picked.name);
+          .uploadAvatar(uid, bytes, fileName);
       if (mounted) showAppMessage(context, 'Profile picture updated!');
     } catch (e) {
       if (mounted) showAppError(context, e);

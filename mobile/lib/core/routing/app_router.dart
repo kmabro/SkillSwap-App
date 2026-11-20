@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../config/admin_access.dart';
+import '../errors/failures.dart';
 import '../../services/repository_providers.dart';
 import '../../features/auth/screens/splash_lottie_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
@@ -408,8 +409,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 /// to friendly equivalents so raw codes never reach the user.
 void showAppError(BuildContext context, Object error) {
   final message = switch (error) {
+    Failure f => f.message,
+    String s => s,
     Exception() => _friendlyMessage(error.toString()),
-    _ => 'Something went wrong.',
+    _ => error.toString().isNotEmpty ? error.toString() : 'Something went wrong.',
   };
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -417,6 +420,9 @@ void showAppError(BuildContext context, Object error) {
 }
 
 String _friendlyMessage(String raw) {
+  if (raw.startsWith('Exception: ')) {
+    raw = raw.substring('Exception: '.length);
+  }
   // FirebaseException.toString() is "[code] message: ...". The messages are
   // usually technical (they name security rules, SDK internals); swap the
   // common ones for user-facing wording and fall back to the raw text.

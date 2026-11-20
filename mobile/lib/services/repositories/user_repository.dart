@@ -148,6 +148,9 @@ class FirebaseUserRepository implements UserRepository {
       uid: uid,
     );
     await _db.collection('users').doc(uid).update({'photoUrl': result.url});
+    try {
+      await _bootstrap.auth.currentUser?.updatePhotoURL(result.url);
+    } catch (_) {}
     return result.url;
   }
 

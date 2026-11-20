@@ -67,22 +67,24 @@ class CloudinaryClient {
       'CLOUDINARY_CLOUD_NAME and CLOUDINARY_UPLOAD_PRESET at build time '
       '(see mobile/README.md).';
 
-  /// Upload an avatar image (jpg/jpeg/png, ≤2 MB — web parity).
+  /// Upload an avatar image (jpg/jpeg/png/webp/gif, ≤10 MB).
   Future<CloudinaryUploadResult> uploadAvatar({
     required Uint8List bytes,
     required String fileName,
     required String uid,
   }) async {
-    if (!AttachmentUtil.isAllowedAvatar(fileName)) {
+    if (!AttachmentUtil.isAllowedAvatarBytes(bytes, fileName)) {
       throw const ValidationFailure(
-          'Profile pictures must be JPG, JPEG or PNG.');
+          'Profile picture must be an image (JPG, PNG, WebP or GIF).');
     }
     if (!AttachmentUtil.isAvatarSizeAllowed(bytes.length)) {
-      throw const ValidationFailure('Profile pictures must be at most 2 MB.');
+      throw const ValidationFailure('Profile picture must be at most 10 MB.');
     }
+    final safeExt = AttachmentUtil.detectImageExtension(bytes, fileName);
+    final safeFileName = fileName.contains('.') ? fileName : 'avatar.$safeExt';
     return _upload(
       bytes: bytes,
-      fileName: fileName,
+      fileName: safeFileName,
       folder: 'skillswap/avatars/$uid',
       what: 'profile pictures',
     );
@@ -136,8 +138,9 @@ class CloudinaryClient {
     } on SocketException {
       throw const NetworkFailure(
           'Upload failed — check your internet connection.');
-    } catch (_) {
-      throw const NetworkFailure('Upload failed. Please try again.');
+    } catch (e) {
+      if (e is Failure) rethrow;
+      throw NetworkFailure('Upload failed: $e');
     }
 
     final body = await streamed.stream.bytesToString();

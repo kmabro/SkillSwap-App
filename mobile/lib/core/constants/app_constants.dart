@@ -12,8 +12,10 @@ class AppConstants {
   // Profile
   static const bioMaxLength = 300;
   static const locationMaxLength = 120;
-  static const avatarMaxBytes = 2 * 1024 * 1024; // 2 MB
-  static const avatarExtensions = {'jpg', 'jpeg', 'png'};
+  static const avatarMaxBytes = 10 * 1024 * 1024; // 10 MB
+  static const avatarExtensions = {
+    'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'heic', 'avif',
+  };
 
   // Skills
   static const skillNameMinLength = 2;
