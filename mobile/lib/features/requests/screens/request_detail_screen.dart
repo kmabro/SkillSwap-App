@@ -3,13 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/routing/app_router.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/states.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/logic/request_lifecycle.dart';
 import '../../../domain/models/exchange_request.dart';
-import '../../../domain/models/skill.dart';
 import '../../../services/ai/ai_service.dart';
 import '../../../services/notifications/session_reminders.dart';
 import '../../../services/repository_providers.dart';
@@ -17,6 +17,7 @@ import '../../matching/controllers/matches_controller.dart'
     show sendExchangeRequest;
 import '../widgets/exchange_extras.dart';
 import '../widgets/exchange_timeline.dart';
+import 'requests_screen.dart' show CounterOfferSheet;
 
 /// Request detail with the full action set: accept/reject/counter, respond to
 /// counter, completion handshake, scheduling, session entry, chat, rating.
@@ -83,39 +84,20 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Counter-offer: ask for a different skill',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-              ),
-            ),
-            if (offered.isEmpty)
-              const ListTile(
-                  title: Text('The sender offers no other skills to pick.')),
-            for (final UserSkill skill in offered)
-              ListTile(
-                leading: const Icon(Icons.school_outlined),
-                title: Text(skill.displayLabel),
-                subtitle: Text('${skill.level.label} · ${skill.category}'),
-                enabled: skill.skillId != request.offeredSkillId,
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _perform(
-                    request,
-                    myUid,
-                    RequestAction.counterOffer,
-                    counterSkillId: skill.skillId,
-                    counterSkillName: skill.displayLabel,
-                  );
-                },
-              ),
-          ],
-        ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => CounterOfferSheet(
+        request: request,
+        offeredSkills: offered,
+        onCounterSelected: (skill) {
+          _perform(
+            request,
+            myUid,
+            RequestAction.counterOffer,
+            counterSkillId: skill.skillId,
+            counterSkillName: skill.displayLabel,
+          );
+        },
       ),
     );
   }
@@ -271,6 +253,48 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                       ),
                   ],
                 ),
+                if (request.status == RequestStatus.countered) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: iAmSender
+                          ? Colors.amber.withValues(alpha: 0.12)
+                          : AppTheme.primaryColor.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: iAmSender
+                            ? Colors.amber.withValues(alpha: 0.35)
+                            : AppTheme.primaryColor.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          iAmSender ? Icons.swap_calls_rounded : Icons.hourglass_empty_rounded,
+                          size: 18,
+                          color: iAmSender ? const Color(0xFFD97706) : AppTheme.primaryColor,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            iAmSender
+                                ? '$otherName requested a change to this exchange: they want to learn "${request.effectiveOfferedSkillName}" instead of "${request.offeredSkillName}". You can accept or decline below.'
+                                : 'You requested a counter-offer to learn "${request.effectiveOfferedSkillName}". Waiting for $otherName to accept or decline.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: iAmSender
+                                  ? const Color(0xFF92400E)
+                                  : AppTheme.primaryColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Card(
                   child: Padding(

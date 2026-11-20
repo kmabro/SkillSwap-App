@@ -217,7 +217,12 @@ class _SwapProposalSheetDialogState
                       ),
                     );
                   }
-                  if (_selectedTheirSkillId == null && offered.isNotEmpty) {
+                  if (_selectedTheirSkillId != null) {
+                    final match = offered.where((s) => s.skillId == _selectedTheirSkillId);
+                    if (match.isNotEmpty) {
+                      _selectedTheirSkillName = match.first.displayLabel;
+                    }
+                  } else if (offered.isNotEmpty) {
                     _selectedTheirSkillId = offered.first.skillId;
                     _selectedTheirSkillName = offered.first.displayLabel;
                   }
@@ -332,7 +337,12 @@ class _SwapProposalSheetDialogState
                       ),
                     );
                   }
-                  if (_selectedMySkillId == null && myOffered.isNotEmpty) {
+                  if (_selectedMySkillId != null) {
+                    final match = myOffered.where((s) => s.skillId == _selectedMySkillId);
+                    if (match.isNotEmpty) {
+                      _selectedMySkillName = match.first.displayLabel;
+                    }
+                  } else if (myOffered.isNotEmpty) {
                     _selectedMySkillId = myOffered.first.skillId;
                     _selectedMySkillName = myOffered.first.displayLabel;
                   }

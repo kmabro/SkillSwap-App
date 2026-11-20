@@ -39,6 +39,9 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   bool _searching = false;
   String _searchQuery = '';
   String? _markedReadFor;
+  bool _hasInitiallyScrolled = false;
+  int _prevMessageCount = 0;
+  int? _firstUnreadIndex;
 
   /// Last typing heartbeat sent to Firestore (throttle: one per 3 s).
   DateTime? _lastTypingPing;
@@ -76,6 +79,53 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _handleAutoScroll(List<ChatMessage> list, String myUid) {
+    if (list.isEmpty) return;
+
+    if (!_hasInitiallyScrolled) {
+      _hasInitiallyScrolled = true;
+      _prevMessageCount = list.length;
+
+      // Find the first unread message from peer
+      final unreadIdx = list.indexWhere(
+        (m) => m.senderUid != myUid && m.readAt == null,
+      );
+      if (unreadIdx != -1) {
+        _firstUnreadIndex = unreadIdx;
+      }
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scrollController.hasClients) return;
+        final maxScroll = _scrollController.position.maxScrollExtent;
+        if (unreadIdx != -1 && list.length > 1 && maxScroll > 0) {
+          final fraction = (unreadIdx / list.length).clamp(0.0, 1.0);
+          final target = (maxScroll * fraction).clamp(0.0, maxScroll);
+          _scrollController.jumpTo(target);
+        } else if (maxScroll > 0) {
+          _scrollController.jumpTo(maxScroll);
+        }
+      });
+      return;
+    }
+
+    if (list.length > _prevMessageCount) {
+      _prevMessageCount = list.length;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scrollController.hasClients) return;
+        final distanceToBottom =
+            _scrollController.position.maxScrollExtent - _scrollController.offset;
+        final lastMsg = list.last;
+        if (lastMsg.senderUid == myUid || distanceToBottom < 350) {
+          _scrollController.animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    }
   }
 
   /// Typing heartbeat on text changes, at most once every 3 s — the reader
@@ -376,6 +426,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                           message: 'Try a different word.',
                         );
                 }
+                _handleAutoScroll(list, myUid);
                 return ListView.builder(
                   controller: _scrollController,
                   reverse: false,
@@ -388,15 +439,48 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                     final message = list[i];
                     final showDivider = i == 0 ||
                         !_isSameDay(message.createdAt, list[i - 1].createdAt);
-                    if (!showDivider) {
-                      return _MessageBubble(message: message, myUid: myUid);
+                    final isFirstUnread =
+                        _firstUnreadIndex != null && i == _firstUnreadIndex;
+                    final bubble = _MessageBubble(message: message, myUid: myUid);
+                    final unreadBanner = isFirstUnread
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.primaryColor
+                                      .withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                      color: AppTheme.primaryColor
+                                          .withValues(alpha: 0.25)),
+                                ),
+                                child: const Text(
+                                  'Unread messages below',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.primaryColor,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        : null;
+
+                    if (!showDivider && !isFirstUnread) {
+                      return bubble;
                     }
                     return Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _DateDivider(date: message.createdAt ?? DateTime.now()),
-                        _MessageBubble(message: message, myUid: myUid),
+                        if (showDivider)
+                          _DateDivider(date: message.createdAt ?? DateTime.now()),
+                        if (unreadBanner != null) unreadBanner,
+                        bubble,
                       ],
                     );
                   },

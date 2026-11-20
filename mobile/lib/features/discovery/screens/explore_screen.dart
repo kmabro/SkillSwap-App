@@ -798,22 +798,50 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
 // ──────────────────────────────────────────────────────── MATCH CARD (TAB 0) ──
 
-class _ExploreMatchCard extends ConsumerWidget {
+class _ExploreMatchCard extends ConsumerStatefulWidget {
   const _ExploreMatchCard({required this.result});
 
   final MatchResult result;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final p = result.candidate.profile;
+  ConsumerState<_ExploreMatchCard> createState() => _ExploreMatchCardState();
+}
 
-    final teachText = result.teachOptions.isNotEmpty
-        ? result.teachOptions.first.displayLabel
-        : 'Your skills';
-    final receiveText = result.receiveOptions.isNotEmpty
-        ? result.receiveOptions.first.displayLabel
-        : 'Their skills';
+class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
+  String? _teachId;
+  String? _receiveId;
+
+  SkillPairOption get _effectivePair {
+    final pairs = widget.result.pairs;
+    if (pairs.isEmpty) {
+      return SkillPairOption(
+        teachSkill: widget.result.teachOptions.first,
+        receiveSkill: widget.result.receiveOptions.first,
+        points: 0,
+      );
+    }
+    if (_teachId != null && _receiveId != null) {
+      for (final p in pairs) {
+        if (p.teachSkill.skillId == _teachId &&
+            p.receiveSkill.skillId == _receiveId) {
+          return p;
+        }
+      }
+    }
+    return pairs.first;
+  }
+
+  int get _liveStrength =>
+      (70 + _effectivePair.points).clamp(0, 100).toInt();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final p = widget.result.candidate.profile;
+    final pair = _effectivePair;
+
+    final teachText = pair.teachSkill.displayLabel;
+    final receiveText = pair.receiveSkill.displayLabel;
 
     return BentoCard(
       margin: const EdgeInsets.only(bottom: 12),
@@ -878,7 +906,7 @@ class _ExploreMatchCard extends ConsumerWidget {
                             size: 13, color: Colors.amber),
                         const SizedBox(width: 2),
                         Text(
-                          '${result.strength}% Match',
+                          '$_liveStrength% Match',
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w800,
@@ -979,6 +1007,153 @@ class _ExploreMatchCard extends ConsumerWidget {
             ),
           ),
 
+          // Direct Swap Pair Selector: allows selecting which skill to offer and which to learn
+          if (widget.result.pairs.length > 1) ...[
+            const SizedBox(height: 8),
+            Builder(builder: (context) {
+              final distinctTeach = <UserSkill>[];
+              for (final p in widget.result.pairs) {
+                if (!distinctTeach.any((s) => s.skillId == p.teachSkill.skillId)) {
+                  distinctTeach.add(p.teachSkill);
+                }
+              }
+              final currentTeach = _effectivePair.teachSkill;
+              final matchingReceive = widget.result.pairs
+                  .where((p) => p.teachSkill.skillId == currentTeach.skillId)
+                  .map((p) => p.receiveSkill)
+                  .toList();
+
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryColor.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                      color: AppTheme.primaryColor.withValues(alpha: 0.15)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.swap_horiz_rounded,
+                            size: 14, color: AppTheme.primaryColor),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Exchange Combination (${widget.result.pairs.length} pairs)',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.primaryColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            // ignore: deprecated_member_use
+                            value: currentTeach.skillId,
+                            isExpanded: true,
+                            isDense: true,
+                            decoration: InputDecoration(
+                              labelText: 'You Teach',
+                              labelStyle: const TextStyle(fontSize: 11),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 6),
+                              filled: true,
+                              fillColor: theme.colorScheme.surface,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                    color: theme.colorScheme.outlineVariant),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                    color: theme.colorScheme.outlineVariant),
+                              ),
+                            ),
+                            items: [
+                              for (final s in distinctTeach)
+                                DropdownMenuItem(
+                                  value: s.skillId,
+                                  child: Text(
+                                    s.displayLabel,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11.5),
+                                  ),
+                                ),
+                            ],
+                            onChanged: (v) {
+                              if (v == null) return;
+                              setState(() {
+                                _teachId = v;
+                                final next = widget.result.pairs.firstWhere(
+                                    (p) => p.teachSkill.skillId == v);
+                                _receiveId = next.receiveSkill.skillId;
+                              });
+                            },
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 4),
+                          child: Icon(Icons.arrow_forward_rounded,
+                              size: 14, color: Colors.grey),
+                        ),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            // ignore: deprecated_member_use
+                            value: _effectivePair.receiveSkill.skillId,
+                            isExpanded: true,
+                            isDense: true,
+                            decoration: InputDecoration(
+                              labelText: 'They Teach',
+                              labelStyle: const TextStyle(fontSize: 11),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 6),
+                              filled: true,
+                              fillColor: theme.colorScheme.surface,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                    color: theme.colorScheme.outlineVariant),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                    color: theme.colorScheme.outlineVariant),
+                              ),
+                            ),
+                            items: [
+                              for (final s in matchingReceive)
+                                DropdownMenuItem(
+                                  value: s.skillId,
+                                  child: Text(
+                                    s.displayLabel,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11.5),
+                                  ),
+                                ),
+                            ],
+                            onChanged: (v) {
+                              if (v == null) return;
+                              setState(() {
+                                _receiveId = v;
+                              });
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+
           const SizedBox(height: 10),
 
           // Compact Action Buttons
@@ -994,7 +1169,13 @@ class _ExploreMatchCard extends ConsumerWidget {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: () => showSwapProposalSheet(context, ref, p),
+                  onPressed: () => showSwapProposalSheet(
+                    context,
+                    ref,
+                    p,
+                    preselectedTheirSkillId: pair.receiveSkill.skillId,
+                    preselectedMySkillId: pair.teachSkill.skillId,
+                  ),
                   icon: const Icon(Icons.swap_horiz_rounded, size: 14),
                   label: const Text(
                     'Propose Swap',

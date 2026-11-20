@@ -48,7 +48,9 @@ class RequestsScreen extends ConsumerWidget {
                     animation: tabController,
                     builder: (context, _) {
                       final current = tabController.index;
-                      return Padding(
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
                         child: Container(
                           padding: const EdgeInsets.all(4),
@@ -59,45 +61,38 @@ class RequestsScreen extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Expanded(
-                                child: _RequestTabPill(
-                                  label: 'Active',
-                                  icon: Icons.swap_horiz_rounded,
-                                  count: activeCount,
-                                  isSelected: current == 0,
-                                  onTap: () => tabController.animateTo(0),
-                                ),
+                              _RequestTabPill(
+                                label: 'Active',
+                                icon: Icons.swap_horiz_rounded,
+                                count: activeCount,
+                                isSelected: current == 0,
+                                onTap: () => tabController.animateTo(0),
                               ),
                               const SizedBox(width: 4),
-                              Expanded(
-                                child: _RequestTabPill(
-                                  label: 'Incoming',
-                                  icon: Icons.call_received_rounded,
-                                  count: incomingCount,
-                                  isSelected: current == 1,
-                                  onTap: () => tabController.animateTo(1),
-                                ),
+                              _RequestTabPill(
+                                label: 'Incoming',
+                                icon: Icons.call_received_rounded,
+                                count: incomingCount,
+                                isSelected: current == 1,
+                                onTap: () => tabController.animateTo(1),
                               ),
                               const SizedBox(width: 4),
-                              Expanded(
-                                child: _RequestTabPill(
-                                  label: 'Outgoing',
-                                  icon: Icons.call_made_rounded,
-                                  count: outgoingCount,
-                                  isSelected: current == 2,
-                                  onTap: () => tabController.animateTo(2),
-                                ),
+                              _RequestTabPill(
+                                label: 'Outgoing',
+                                icon: Icons.call_made_rounded,
+                                count: outgoingCount,
+                                isSelected: current == 2,
+                                onTap: () => tabController.animateTo(2),
                               ),
                               const SizedBox(width: 4),
-                              Expanded(
-                                child: _RequestTabPill(
-                                  label: 'Completed',
-                                  icon: Icons.task_alt_rounded,
-                                  count: completedCount,
-                                  isSelected: current == 3,
-                                  onTap: () => tabController.animateTo(3),
-                                ),
+                              _RequestTabPill(
+                                label: 'Completed',
+                                icon: Icons.task_alt_rounded,
+                                count: completedCount,
+                                isSelected: current == 3,
+                                onTap: () => tabController.animateTo(3),
                               ),
                             ],
                           ),
@@ -173,7 +168,7 @@ class _RequestTabPill extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: isSelected
               ? Theme.of(context).colorScheme.surface
@@ -198,25 +193,23 @@ class _RequestTabPill extends StatelessWidget {
               size: 13.5,
               color: isSelected ? AppTheme.primaryColor : Colors.grey,
             ),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: isSelected
-                      ? Theme.of(context).colorScheme.onSurface
-                      : Colors.grey,
-                ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.onSurface
+                    : Colors.grey,
               ),
             ),
             if (count > 0) ...[
-              const SizedBox(width: 3.5),
+              const SizedBox(width: 4),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppTheme.primaryColor
@@ -330,37 +323,18 @@ class _RequestTileState extends ConsumerState<_RequestTile> {
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Counter-offer: ask for a different skill',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-              ),
-            ),
-            if (offered.isEmpty)
-              const ListTile(
-                  title: Text('The sender offers no other skills to pick.')),
-            for (final UserSkill skill in offered)
-              ListTile(
-                leading: const Icon(Icons.school_outlined),
-                title: Text(skill.displayLabel),
-                subtitle: Text('${skill.level.label} · ${skill.category}'),
-                enabled: skill.skillId != widget.request.offeredSkillId,
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _perform(
-                    RequestAction.counterOffer,
-                    counterSkillId: skill.skillId,
-                    counterSkillName: skill.displayLabel,
-                  );
-                },
-              ),
-          ],
-        ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => CounterOfferSheet(
+        request: widget.request,
+        offeredSkills: offered,
+        onCounterSelected: (skill) {
+          _perform(
+            RequestAction.counterOffer,
+            counterSkillId: skill.skillId,
+            counterSkillName: skill.displayLabel,
+          );
+        },
       ),
     );
   }
@@ -696,6 +670,48 @@ class _RequestTileState extends ConsumerState<_RequestTile> {
                           color: infoTint.onContainer,
                           text: 'You learn · $get',
                         ),
+                        if (widget.request.status == RequestStatus.countered) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: iAmSender
+                                  ? Colors.amber.withValues(alpha: 0.12)
+                                  : AppTheme.primaryColor.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: iAmSender
+                                    ? Colors.amber.withValues(alpha: 0.35)
+                                    : AppTheme.primaryColor.withValues(alpha: 0.22),
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  iAmSender ? Icons.swap_calls_rounded : Icons.hourglass_empty_rounded,
+                                  size: 16,
+                                  color: iAmSender ? const Color(0xFFD97706) : AppTheme.primaryColor,
+                                ),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    iAmSender
+                                        ? '$otherName proposed a change: they want to learn "$give" instead.'
+                                        : 'You proposed a counter-offer for "$get". Waiting for $otherName to respond.',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: iAmSender
+                                          ? const Color(0xFF92400E)
+                                          : AppTheme.primaryColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 10),
                         RequestStatusChip(status: widget.request.status),
                         _buildInlineActions(context, iAmSender, otherUid),
@@ -749,6 +765,282 @@ class _SkillFlowRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class CounterOfferSheet extends StatefulWidget {
+  const CounterOfferSheet({
+    super.key,
+    required this.request,
+    required this.offeredSkills,
+    required this.onCounterSelected,
+  });
+
+  final ExchangeRequest request;
+  final List<UserSkill> offeredSkills;
+  final ValueChanged<UserSkill> onCounterSelected;
+
+  @override
+  State<CounterOfferSheet> createState() => _CounterOfferSheetState();
+}
+
+class _CounterOfferSheetState extends State<CounterOfferSheet> {
+  UserSkill? _selectedSkill;
+
+  @override
+  void initState() {
+    super.initState();
+    final candidates = widget.offeredSkills
+        .where((s) => s.skillId != widget.request.offeredSkillId)
+        .toList();
+    if (candidates.isNotEmpty) {
+      _selectedSkill = candidates.first;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final candidates = widget.offeredSkills
+        .where((s) => s.skillId != widget.request.offeredSkillId)
+        .toList();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E172A) : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        14,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4.5,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.swap_calls_rounded,
+                        color: AppTheme.primaryColor, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Propose Counter-Offer',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'Ask ${widget.request.senderName} to teach a different skill',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.65),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Current proposal summary
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : Colors.black.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ORIGINAL PROPOSAL',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(Icons.school_outlined,
+                            size: 15, color: AppTheme.primaryColor),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'They teach: ${widget.request.offeredSkillName}',
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        const Icon(Icons.handshake_outlined,
+                            size: 15, color: AppTheme.secondaryColor),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'You teach: ${widget.request.requestedSkillName}',
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              const Text(
+                'Choose what you would like to learn instead:',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+
+              if (candidates.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${widget.request.senderName} has not listed any other skills to teach. You can accept their current offer or send them a message in Chat.',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                )
+              else
+                ...candidates.map((skill) {
+                  final isSelected = _selectedSkill?.skillId == skill.skillId;
+                  return InkWell(
+                    onTap: () => setState(() => _selectedSkill = skill),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? AppTheme.primaryColor.withValues(alpha: 0.1)
+                            : (isDark
+                                ? Colors.white.withValues(alpha: 0.03)
+                                : Colors.black.withValues(alpha: 0.02)),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isSelected
+                              ? AppTheme.primaryColor
+                              : (isDark
+                                  ? Colors.white12
+                                  : Colors.black.withValues(alpha: 0.08)),
+                          width: isSelected ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isSelected
+                                ? Icons.radio_button_checked_rounded
+                                : Icons.radio_button_off_rounded,
+                            color: isSelected
+                                ? AppTheme.primaryColor
+                                : Colors.grey,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  skill.displayLabel,
+                                  style: TextStyle(
+                                    fontWeight: isSelected
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                                if (skill.category.isNotEmpty)
+                                  Text(
+                                    '${skill.level.label} · ${skill.category}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: theme.colorScheme.onSurface
+                                          .withValues(alpha: 0.55),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _selectedSkill == null
+                    ? null
+                    : () {
+                        Navigator.pop(context);
+                        widget.onCounterSelected(_selectedSkill!);
+                      },
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.primaryColor,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.send_rounded, size: 16),
+                label: const Text(
+                  'Send Counter-Offer',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
