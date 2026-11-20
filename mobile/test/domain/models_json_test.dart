@@ -152,9 +152,12 @@ void main() {
         participantUids: ['a', 'b'],
         unreadByA: 2,
         unreadByB: 5,
+        markedUnreadBy: ['a'],
       );
       expect(c.unreadFor('a'), 2);
       expect(c.unreadFor('b'), 5);
+      expect(c.isMarkedUnreadFor('a'), isTrue);
+      expect(c.isMarkedUnreadFor('b'), isFalse);
       expect(c.otherUid('a'), 'b');
     });
   });

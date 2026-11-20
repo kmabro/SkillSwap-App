@@ -362,6 +362,10 @@ class FirebaseChatRepository implements ChatRepository {
               (data['unreadByB'] as num?) != 0) {
             update['unreadByB'] = 0;
           }
+          if (data['markedUnreadBy'] is List &&
+              (data['markedUnreadBy'] as List).contains(myUid)) {
+            update['markedUnreadBy'] = FieldValue.arrayRemove([myUid]);
+          }
           if (update.isNotEmpty) {
             batch.update(convRef, update);
             opCount++;
@@ -389,7 +393,10 @@ class FirebaseChatRepository implements ChatRepository {
           .toList();
       if (participants.isEmpty) return;
       final updateKey = participants[0] == myUid ? 'unreadByA' : 'unreadByB';
-      await convRef.update({updateKey: 1});
+      await convRef.update({
+        'markedUnreadBy': FieldValue.arrayUnion([myUid]),
+        updateKey: 0,
+      });
     } catch (_) {}
   }
 

@@ -247,10 +247,15 @@ final conversationsProvider = StreamProvider<List<Conversation>>((ref) {
 });
 
 final unreadMessagesCountProvider = Provider<int>((ref) {
-  final uid = ref.watch(currentUidProvider);
+  final uid = ref.watch(currentUidProvider) ?? '';
   var total = 0;
   for (final c in ref.watch(conversationsProvider).value ?? const <Conversation>[]) {
-    total += c.unreadFor(uid ?? '');
+    final count = c.unreadFor(uid);
+    if (count > 0) {
+      total += count;
+    } else if (c.isMarkedUnreadFor(uid)) {
+      total += 1;
+    }
   }
   return total;
 });

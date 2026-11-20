@@ -220,6 +220,8 @@ class _ConversationTile extends ConsumerWidget {
     final otherUid = conversation.otherUid(myUid);
     final profileAsync = ref.watch(userProfileProvider(otherUid));
     final unread = conversation.unreadFor(myUid);
+    final isMarkedUnread = conversation.isMarkedUnreadFor(myUid);
+    final hasUnread = unread > 0 || isMarkedUnread;
     final theme = Theme.of(context);
 
     return profileAsync.when(
@@ -277,11 +279,11 @@ class _ConversationTile extends ConsumerWidget {
               color: theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: unread > 0
+                color: hasUnread
                     ? AppTheme.primaryColor.withValues(alpha: 0.35)
                     : theme.colorScheme.outlineVariant,
               ),
-              boxShadow: unread > 0
+              boxShadow: hasUnread
                   ? [
                       BoxShadow(
                         color: AppTheme.primaryColor.withValues(alpha: 0.08),
@@ -347,7 +349,7 @@ class _ConversationTile extends ConsumerWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w700,
+                                    fontWeight: hasUnread ? FontWeight.w800 : FontWeight.w700,
                                     fontSize: 15,
                                   ),
                                 ),
@@ -358,10 +360,10 @@ class _ConversationTile extends ConsumerWidget {
                                   _relativeTime(lastAt),
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     fontSize: 11,
-                                    color: unread > 0
+                                    color: hasUnread
                                         ? AppTheme.primaryColor
                                         : theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                                    fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w500,
+                                    fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w500,
                                   ),
                                 ),
                               ],
@@ -376,8 +378,8 @@ class _ConversationTile extends ConsumerWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodySmall?.copyWith(
-                                    fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w400,
-                                    color: unread > 0
+                                    fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w400,
+                                    color: hasUnread
                                         ? theme.colorScheme.onSurface
                                         : theme.colorScheme.onSurface.withValues(alpha: 0.6),
                                   ),
@@ -385,7 +387,38 @@ class _ConversationTile extends ConsumerWidget {
                               ),
                               if (unread > 0) ...[
                                 const SizedBox(width: 8),
-                                // WhatsApp-style solid green unread indicator dot
+                                // Real incoming messages unread counter badge (1, 2, 3...)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6.5, vertical: 2),
+                                  constraints: const BoxConstraints(
+                                      minWidth: 20, minHeight: 20),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.primaryColor,
+                                    borderRadius: BorderRadius.circular(999),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppTheme.primaryColor
+                                            .withValues(alpha: 0.35),
+                                        blurRadius: 4,
+                                        offset: const Offset(0, 1),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Text(
+                                    unread > 99 ? '99+' : '$unread',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                                ),
+                              ] else if (isMarkedUnread) ...[
+                                const SizedBox(width: 8),
+                                // WhatsApp-style solid green indicator dot ONLY when manually marked unread
                                 Container(
                                   width: 12,
                                   height: 12,
@@ -451,7 +484,7 @@ class _ConversationTile extends ConsumerWidget {
                         }
                       },
                       itemBuilder: (context) => [
-                        if (unread > 0)
+                        if (hasUnread)
                           const PopupMenuItem(
                             value: 'read',
                             child: Row(
