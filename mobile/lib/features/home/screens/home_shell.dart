@@ -11,6 +11,7 @@ import '../../../core/utils/haptics.dart';
 import '../../../core/widgets/overlay_banners.dart';
 import '../../../domain/enums.dart';
 import '../../../services/firebase/firebase_providers.dart';
+import '../../../services/notifications/drawer_notification_service.dart';
 import '../../../services/offline/offline_sync_host.dart';
 import '../../../services/repository_providers.dart';
 /*  */
@@ -40,12 +41,18 @@ class _HomeShellState extends ConsumerState<HomeShell>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _startPresence();
+    final uid = ref.read(currentUidProvider);
+    if (uid != null) {
+      final bootstrap = ref.read(firebaseBootstrapProvider);
+      DrawerNotificationService.startListening(bootstrap, uid);
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _presence?.cancel();
+    DrawerNotificationService.stopListening();
     super.dispose();
   }
 
@@ -99,6 +106,14 @@ class _HomeShellState extends ConsumerState<HomeShell>
     // navigation over and over while the sign-out was in flight.
     ref.listen(meProvider, (prev, next) {
       if (next.value?.isBlocked == true) _handleBlockedOnce();
+    });
+    ref.listen<String?>(currentUidProvider, (prev, next) {
+      if (next != null && next.isNotEmpty) {
+        final bootstrap = ref.read(firebaseBootstrapProvider);
+        DrawerNotificationService.startListening(bootstrap, next);
+      } else {
+        DrawerNotificationService.stopListening();
+      }
     });
     if (ref.read(meProvider).value?.isBlocked == true) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _handleBlockedOnce());

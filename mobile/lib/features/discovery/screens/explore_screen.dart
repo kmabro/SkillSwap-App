@@ -207,6 +207,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   controller: _search,
                   onChanged: (_) => _onSearchChanged(),
                   decoration: InputDecoration(
+                    filled: false,
+                    fillColor: Colors.transparent,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 4, vertical: 12),
                     hintText: _selectedTab == 0
                         ? 'Search matches by skill or peer name...'
                         : _selectedTab == 1

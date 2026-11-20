@@ -7,6 +7,7 @@ import '../../app.dart';
 import '../../features/auth/screens/splash_lottie_screen.dart';
 import '../../services/firebase/firebase_bootstrap.dart';
 import '../../services/firebase/firebase_providers.dart';
+import '../../services/notifications/drawer_notification_service.dart';
 import '../../services/notifications/push_service.dart';
 import '../../services/notifications/session_reminders.dart';
 import '../config/firebase_config.dart';
@@ -100,6 +101,7 @@ class _LaunchGateState extends State<LaunchGate> {
       // Both are internally guarded; wrap anyway so a plugin failure can
       // never surface as an unhandled async error.
       unawaited(LocalReminders.init().catchError((_) {}));
+      unawaited(DrawerNotificationService.init().catchError((_) {}));
       unawaited(PushService.init(bootstrap).catchError((_) {}));
     });
   }

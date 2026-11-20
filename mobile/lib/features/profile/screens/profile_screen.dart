@@ -168,11 +168,84 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ),
+            if (completion < 100) ...[
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.18),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.check_circle_outline_rounded,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Profile completion',
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color:
+                                      Theme.of(context).colorScheme.onSurface,
+                                ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '$completion%',
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color:
+                                      Theme.of(context).colorScheme.primary,
+                                ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: completion / 100,
+                          minHeight: 6,
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.12),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                              Theme.of(context).colorScheme.primary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
           const SizedBox(height: 24),
           FadeIn(
             delay: const Duration(milliseconds: 60),
-            child: _aboutSection(context, profile, completion, isMe: isMe),
+            child: _aboutSection(context, profile, isMe: isMe),
           ),
           const SizedBox(height: 20),
           FadeIn(
@@ -260,7 +333,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   // ------------------------------------------------------------ sections
 
   Widget _aboutSection(
-      BuildContext context, UserProfile profile, int completion,
+      BuildContext context, UserProfile profile,
       {required bool isMe}) {
     final theme = Theme.of(context);
     final hasBio = profile.bio.trim().isNotEmpty;
@@ -551,33 +624,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           url: profile.socialLinks['twitter']!,
                         ),
                     ],
-                  ),
-                ],
-                if (isMe && completion < 100) ...[
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Text('Profile completion',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.onSurface
-                                .withValues(alpha: 0.6),
-                          )),
-                      const Spacer(),
-                      Text('$completion%',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.primary,
-                          )),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: LinearProgressIndicator(
-                      value: completion / 100,
-                      minHeight: 6,
-                      backgroundColor:
-                          theme.colorScheme.primary.withValues(alpha: 0.12),
-                    ),
                   ),
                 ],
               ],

@@ -1,3 +1,4 @@
+import 'drawer_notification_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
@@ -56,10 +57,17 @@ class PushService {
       // through onMessage below.
       FirebaseMessaging.onMessage.listen((message) {
         final notification = message.notification;
+        final title = notification?.title ?? 'SkillSwap';
+        final body = notification?.body ?? message.data['message'] ?? '';
         inAppBannerProvider.value = BannerRequest(
-          title: notification?.title ?? 'SkillSwap',
-          message: notification?.body ?? message.data['message'] ?? '',
+          title: title,
+          message: body,
           icon: Icons.notifications_active_outlined,
+        );
+        DrawerNotificationService.showNotification(
+          title: title,
+          body: body,
+          payload: message.data['route'] as String?,
         );
       });
 
