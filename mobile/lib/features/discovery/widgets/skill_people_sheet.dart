@@ -313,15 +313,19 @@ class _SkillPeopleSheetDialogState extends State<_SkillPeopleSheetDialog> {
                                           ),
                                           const SizedBox(width: 4),
                                           const Icon(Icons.star_rounded,
-                                              size: 13, color: Colors.amber),
+                                              size: 13, color: AppTheme.warningColor),
+                                          const SizedBox(width: 2),
                                           Text(
                                             p.averageRating != null
                                                 ? p.averageRating!
                                                     .toStringAsFixed(1)
-                                                : 'New',
-                                            style: const TextStyle(
+                                                : '—',
+                                            style: TextStyle(
                                                 fontSize: 11,
-                                                fontWeight: FontWeight.w600),
+                                                fontWeight: FontWeight.w600,
+                                                color: p.averageRating != null
+                                                    ? null
+                                                    : AppTheme.warningColor),
                                           ),
                                         ],
                                       ),
