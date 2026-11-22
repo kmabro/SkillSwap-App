@@ -15,6 +15,7 @@ class AuroraBackground extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final strength = dark ? 0.30 : 0.16;
     return Stack(
+      fit: StackFit.expand,
       children: [
         Positioned.fill(
           child:
