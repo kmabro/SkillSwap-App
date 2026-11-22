@@ -77,7 +77,6 @@ class FirebaseRequestsRepository implements RequestsRepository {
 
   static const _activeStatuses = ['pending', 'countered', 'accepted',
       'awaiting_confirmation'];
-  static const _activeOngoingStatuses = ['accepted', 'awaiting_confirmation'];
 
   List<ExchangeRequest> _mapList(QuerySnapshot<Map<String, dynamic>> snap) {
     return snap.docs
@@ -87,42 +86,43 @@ class FirebaseRequestsRepository implements RequestsRepository {
 
   @override
   Stream<List<ExchangeRequest>> watchIncoming(String uid) {
-    // Incoming requests: pending requests sent to me, or counter-offers on my requests
-    final incomingPending = _db
+    // Single equality query avoids requiring a composite Firestore index.
+    // Partitioning and sorting are cleanly finalized in-memory.
+    final incomingToMe = _db
         .collection('exchangeRequests')
         .where('receiverUid', isEqualTo: uid)
-        .where('status', isEqualTo: 'pending')
-        .orderBy('createdAt', descending: true)
         .snapshots()
-        .map(_mapList);
-    final incomingCountered = _db
+        .map((snap) => _mapList(snap)
+            .where((r) => r.status == RequestStatus.pending)
+            .toList());
+    final counteredToMe = _db
         .collection('exchangeRequests')
         .where('senderUid', isEqualTo: uid)
-        .where('status', isEqualTo: 'countered')
-        .orderBy('updatedAt', descending: true)
         .snapshots()
-        .map(_mapList);
-    return _mergeLatestSorted(incomingPending, incomingCountered);
+        .map((snap) => _mapList(snap)
+            .where((r) => r.status == RequestStatus.countered)
+            .toList());
+    return _mergeLatestSorted(incomingToMe, counteredToMe);
   }
 
   @override
   Stream<List<ExchangeRequest>> watchOutgoing(String uid) {
-    // Outgoing requests: requests I initiated awaiting response, or counters I submitted
-    final outgoingPending = _db
+    // Single equality query avoids requiring a composite Firestore index.
+    final myPending = _db
         .collection('exchangeRequests')
         .where('senderUid', isEqualTo: uid)
-        .where('status', isEqualTo: 'pending')
-        .orderBy('createdAt', descending: true)
         .snapshots()
-        .map(_mapList);
-    final outgoingCountered = _db
+        .map((snap) => _mapList(snap)
+            .where((r) => r.status == RequestStatus.pending)
+            .toList());
+    final myCounters = _db
         .collection('exchangeRequests')
         .where('receiverUid', isEqualTo: uid)
-        .where('status', isEqualTo: 'countered')
-        .orderBy('updatedAt', descending: true)
         .snapshots()
-        .map(_mapList);
-    return _mergeLatestSorted(outgoingPending, outgoingCountered);
+        .map((snap) => _mapList(snap)
+            .where((r) => r.status == RequestStatus.countered)
+            .toList());
+    return _mergeLatestSorted(myPending, myCounters);
   }
 
   @override
@@ -131,17 +131,21 @@ class FirebaseRequestsRepository implements RequestsRepository {
     final asSender = _db
         .collection('exchangeRequests')
         .where('senderUid', isEqualTo: uid)
-        .where('status', whereIn: _activeOngoingStatuses)
-        .orderBy('updatedAt', descending: true)
         .snapshots()
-        .map(_mapList);
+        .map((snap) => _mapList(snap)
+            .where((r) =>
+                r.status == RequestStatus.accepted ||
+                r.status == RequestStatus.awaitingConfirmation)
+            .toList());
     final asReceiver = _db
         .collection('exchangeRequests')
         .where('receiverUid', isEqualTo: uid)
-        .where('status', whereIn: _activeOngoingStatuses)
-        .orderBy('updatedAt', descending: true)
         .snapshots()
-        .map(_mapList);
+        .map((snap) => _mapList(snap)
+            .where((r) =>
+                r.status == RequestStatus.accepted ||
+                r.status == RequestStatus.awaitingConfirmation)
+            .toList());
     return _mergeLatestSorted(asSender, asReceiver);
   }
 
@@ -150,17 +154,17 @@ class FirebaseRequestsRepository implements RequestsRepository {
     final asSender = _db
         .collection('exchangeRequests')
         .where('senderUid', isEqualTo: uid)
-        .where('status', isEqualTo: 'completed')
-        .orderBy('updatedAt', descending: true)
         .snapshots()
-        .map(_mapList);
+        .map((snap) => _mapList(snap)
+            .where((r) => r.status == RequestStatus.completed)
+            .toList());
     final asReceiver = _db
         .collection('exchangeRequests')
         .where('receiverUid', isEqualTo: uid)
-        .where('status', isEqualTo: 'completed')
-        .orderBy('updatedAt', descending: true)
         .snapshots()
-        .map(_mapList);
+        .map((snap) => _mapList(snap)
+            .where((r) => r.status == RequestStatus.completed)
+            .toList());
     return _mergeLatestSorted(asSender, asReceiver);
   }
 

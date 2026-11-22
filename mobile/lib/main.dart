@@ -40,6 +40,19 @@ Future<void> main() async {
     FlutterError.presentError(details);
     debugPrint('Uncaught Flutter error: ${details.exceptionAsString()}');
   };
+  ErrorWidget.builder = (details) {
+    debugPrint('Widget error: ${details.exceptionAsString()}');
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          'An error occurred: ${details.exceptionAsString()}',
+          style: const TextStyle(fontSize: 12, color: Colors.grey),
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  };
   PlatformDispatcher.instance.onError = (error, stack) {
     debugPrint('Uncaught platform error: $error');
     return true;
