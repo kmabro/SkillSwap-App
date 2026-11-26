@@ -51,6 +51,7 @@ mobile/coverage/
 mobile/lib/generated/
 mobile/firebase_options.dart
 *.apk
+!SkillSwap.apk
 *.aab
 
 # Android release signing (upload keystore + passwords)
