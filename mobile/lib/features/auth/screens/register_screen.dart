@@ -118,7 +118,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     // Google accounts are email-verified by definition — no verify screen.
     final ok =
         await ref.read(authControllerProvider.notifier).signInWithGoogle();
-    if (ok && mounted) context.go('/home');
+    if (ok && mounted) {
+      Haptics.success();
+      // Let the auth-aware router decide /admin vs /home. Hard-coding /home
+      // here sent the designated admin to the user side on Google sign-in.
+    }
   }
 
   @override

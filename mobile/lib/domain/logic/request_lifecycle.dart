@@ -510,10 +510,10 @@ class RequestLifecycle {
 
   static final DateTime _clear = DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// Ensure a Jitsi session room/link exists (web ensure_request_session_link).
+  /// Ensure a Jitsi session room/link exists (using public unmoderated server).
   static ({String room, String link}) ensureSessionLink(String requestId) {
     final room = 'skillswap-exchange-$requestId';
-    return (room: room, link: 'https://meet.jit.si/$room');
+    return (room: room, link: 'https://jitsi.riot.im/$room');
   }
 
   /// Session scheduling (web /requests/<id>/schedule-session): allowed only

@@ -14,7 +14,7 @@ import '../../../services/firebase/firebase_providers.dart';
 import '../../../services/notifications/drawer_notification_service.dart';
 import '../../../services/offline/offline_sync_host.dart';
 import '../../../services/repository_providers.dart';
-/*  */
+
 /// Bottom-navigation shell: Home, Explore, Requests, Messages, Profile —
 /// with live unread badges on Requests (incoming pending) and Messages.
 ///
@@ -124,6 +124,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
     final pendingRequests =
         incoming.where((r) => r.status == RequestStatus.pending).length;
 
+    // Run the background auto-terminate sweep for 30-day stale inactive sessions
+    ref.watch(autoTerminateSweepProvider);
+
     return OfflineSyncHost(
       child: Scaffold(
         body: Column(
@@ -142,14 +145,14 @@ class _HomeShellState extends ConsumerState<HomeShell>
         bottomNavigationBar: _PillNavBar(
           currentIndex: widget.navigationShell.currentIndex,
           onTap: (i) {
-            if (i == widget.navigationShell.currentIndex) return;
-            // Selection tick — tab changes are the most frequent gesture in
-            // the app, so they get the lightest possible feedback.
             Haptics.selection();
+            final isCurrent = i == widget.navigationShell.currentIndex;
             widget.navigationShell.goBranch(
               i,
-              initialLocation: i == widget.navigationShell.currentIndex,
+              initialLocation: isCurrent,
             );
+            // Note: do NOT call context.go('/requests') here — goBranch
+            // handles tab switching; a second navigation resets the stack.
           },
           pendingRequests: pendingRequests,
           unreadChats: unreadChats,

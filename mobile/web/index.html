@@ -18,6 +18,9 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="SkillSwap — exchange skills, not money. Teach what you know, learn what you need.">
 
+  <!-- Google Sign-In Web Client ID -->
+  <meta name="google-signin-client_id" content="710150341488-u8tu65mqemc54rsk9se5nuntn74s76vj.apps.googleusercontent.com">
+
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -54,6 +57,73 @@
         for (var n of names) caches.delete(n);
       });
     }
+  </script>
+  <script>
+    // ── Gray-canvas self-healing watchdog ────────────────────────────────
+    // Two known Chromium/Flutter-web failure modes present as a permanently
+    // gray canvas (most often with DevTools device emulation enabled):
+    //   1. The canvas's WebGL context is lost (GPU hiccup, driver reset,
+    //      emulation viewport churn) and Flutter never repaints.
+    //   2. Frame presentation stalls entirely: the app is alive (JS runs)
+    //      but no new frame reaches the screen.
+    // One reload fully recovers from both. These watchdogs detect the
+    // condition and reload — at most twice per tab session, so a persistently
+    // broken GPU can never trap the tab in a reload loop.
+    (function () {
+      function reloadOnce(reason) {
+        try {
+          var n = parseInt(sessionStorage.getItem('ssGrayReload') || '0', 10);
+          if (n >= 2) return;
+          sessionStorage.setItem('ssGrayReload', String(n + 1));
+          console.warn('[SkillSwap] Gray-canvas watchdog: reloading (' +
+              reason + ', attempt ' + (n + 1) + '/2)');
+          setTimeout(function () { location.reload(); }, 200);
+        } catch (_) { /* storage blocked — no auto-reload */ }
+      }
+      // 1. WebGL context loss anywhere. The event does not bubble, but
+      //    capture-phase traversal still reaches every canvas, including
+      //    inside flutter-view / shadow roots.
+      window.addEventListener('webglcontextlost', function () {
+        reloadOnce('webglcontextlost');
+      }, true);
+      // 2. Frame-presentation stall: requestAnimationFrame stops firing
+      //    while the tab is visible. 15 s threshold — a slow machine can
+      //    jank, but never for 15 s straight.
+      var lastBeat = Date.now();
+      function beat() { lastBeat = Date.now(); requestAnimationFrame(beat); }
+      requestAnimationFrame(beat);
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') lastBeat = Date.now();
+      });
+      setInterval(function () {
+        if (document.visibilityState !== 'visible') return;
+        if (Date.now() - lastBeat > 15000) reloadOnce('frame stall > 15s');
+      }, 3000);
+    })();
+  </script>
+  <script>
+    // ── Form-field audit hygiene: every field gets an id and name ────────
+    // Flutter's semantics layer (text fields when accessibility is on) and
+    // the image picker create bare <input> elements at runtime; Chrome's
+    // Issues audit flags fields without id/name. Assigning them is inert
+    // for Flutter (it targets elements by reference, never by selector) and
+    // silences the audit. Attribute edits are not observed below, so this
+    // cannot feed back into itself.
+    (function () {
+      var seq = 0;
+      function normalize(root) {
+        if (!root || !root.querySelectorAll) return;
+        var fields = root.querySelectorAll('input, textarea, select');
+        for (var i = 0; i < fields.length; i++) {
+          var f = fields[i];
+          if (!f.id) f.id = 'ss-field-' + (++seq);
+          if (!f.getAttribute('name')) f.setAttribute('name', f.id);
+        }
+      }
+      normalize(document);
+      new MutationObserver(function () { normalize(document); })
+        .observe(document.documentElement, { childList: true, subtree: true });
+    })();
   </script>
 </head>
 <body>

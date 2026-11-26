@@ -57,7 +57,7 @@ class AppConfigValues {
   // Base URL + shared key of the SkillSwap email proxy (tools/email-service).
   // Leave empty to skip welcome/goodbye emails; Firebase auth emails are
   // independent of this.
-  static const emailApiBaseUrl = '';
+  static String get emailApiBaseUrl => '';
   static const emailApiKey = '';
 
   // Legacy option: proxy the assistant through the Flask backend instead of

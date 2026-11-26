@@ -118,7 +118,7 @@ class ExchangeRequest {
           ? finalRequestedSkillId!
           : requestedSkillId;
 
-  /// Latest of the activity signals, mirroring the auto-expire COALESCE.
+  /// First non-null activity signal, mirroring the auto-expire COALESCE.
   DateTime? get effectiveLastActivity =>
       senderLastPingAt ??
       receiverLastPingAt ??
@@ -151,6 +151,8 @@ class ExchangeRequest {
     DateTime? receiverLastPingAt,
     DateTime? updatedAt,
     DateTime? lastActivityAt,
+    LearningPlan? learningPlan,
+    String? sessionRecap,
   }) {
     return ExchangeRequest(
       id: id,
@@ -187,6 +189,10 @@ class ExchangeRequest {
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       lastActivityAt: lastActivityAt ?? this.lastActivityAt,
+      // Without these, every lifecycle transition silently dropped the AI
+      // learning plan and session recap generated earlier in the exchange.
+      learningPlan: learningPlan ?? this.learningPlan,
+      sessionRecap: sessionRecap ?? this.sessionRecap,
     );
   }
 

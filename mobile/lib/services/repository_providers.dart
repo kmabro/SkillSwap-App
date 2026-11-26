@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config/admin_access.dart';
 import '../core/config/app_config_values.dart';
-import '../../domain/logic/matching_engine.dart';
 import '../../domain/models/admin_audit_log.dart';
 import '../../domain/models/app_notification.dart';
 import '../../domain/models/chat_message.dart';
@@ -360,43 +359,6 @@ final reportedTargetsProvider = StreamProvider<Set<String>>((ref) {
   final uid = ref.watch(currentUidProvider);
   if (uid == null) return Stream.value(const <String>{});
   return ref.watch(reportsRepositoryProvider).watchActiveReportTargets(uid);
-});
-
-/// Top 3 reciprocal matches for the home dashboard. autoDispose so the matching
-/// pipeline only runs while the card is on screen; invalidated after a request
-/// is sent and on pull-to-refresh.
-final homeSuggestionsProvider =
-    FutureProvider.autoDispose<List<MatchResult>>((ref) async {
-  final uid = ref.watch(currentUidProvider);
-  if (uid == null) return const [];
-  final hidden = ref.watch(reportedTargetsProvider).value ?? const <String>{};
-  final matches = await ref
-      .watch(matchingRepositoryProvider)
-      .computeMatches(myUid: uid, filters: const MatchFilters());
-  return matches
-      .where((m) =>
-          !hidden.contains(m.candidate.profile.uid) && m.pairs.isNotEmpty)
-      .take(3)
-      .toList();
-});
-
-/// The soonest upcoming session across all my active exchanges (confirmed
-/// time preferred over a proposal). Null when nothing is scheduled.
-final nextSessionProvider = Provider<ExchangeRequest?>((ref) {
-  final active = ref.watch(activeRequestsProvider).value ?? const [];
-  final now = DateTime.now();
-  ExchangeRequest? best;
-  DateTime? bestAt;
-  for (final request in active) {
-    final at = request.sessionScheduledFor;
-    if (at == null || !at.isAfter(now)) continue;
-    if (!request.status.isAcceptedLike) continue;
-    if (bestAt == null || at.isBefore(bestAt)) {
-      best = request;
-      bestAt = at;
-    }
-  }
-  return best;
 });
 
 // ------------------------------------------------------- google sign-in

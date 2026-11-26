@@ -46,7 +46,9 @@ Future<void> main() async {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Text(
-          'An error occurred: ${details.exceptionAsString()}',
+          kReleaseMode
+              ? 'Something went wrong. Please restart the app.'
+              : 'An error occurred: ${details.exceptionAsString()}',
           style: const TextStyle(fontSize: 12, color: Colors.grey),
           textAlign: TextAlign.center,
         ),

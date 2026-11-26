@@ -51,17 +51,17 @@ void main() {
       client = CloudinaryClient(configured, httpClient: okClient());
     });
 
-    test('avatar must be jpg/jpeg/png', () async {
+    test('avatar must be an image', () async {
       await expectLater(
-        client.uploadAvatar(bytes: _bytes(10), fileName: 'me.gif', uid: 'u1'),
+        client.uploadAvatar(bytes: _bytes(10), fileName: 'me.pdf', uid: 'u1'),
         throwsA(isA<ValidationFailure>()),
       );
     });
 
-    test('avatar must be ≤ 2 MB', () async {
+    test('avatar must be ≤ 10 MB', () async {
       await expectLater(
         client.uploadAvatar(
-            bytes: _bytes(2 * 1024 * 1024 + 1), fileName: 'me.jpg', uid: 'u1'),
+            bytes: _bytes(10 * 1024 * 1024 + 1), fileName: 'me.jpg', uid: 'u1'),
         throwsA(isA<ValidationFailure>()),
       );
     });

@@ -76,69 +76,80 @@ class FirebaseReviewsRepository implements ReviewsRepository {
     final reviewId = '${requestId}_$myUid';
     final reviewRef = _db.collection('reviews').doc(reviewId);
 
-    return _db.runTransaction((tx) async {
-      final requestSnap = await tx.get(requestRef);
-      if (!requestSnap.exists) {
-        throw const NotFoundFailure('Exchange request not found.');
-      }
-      final request = ExchangeRequest.fromFirestore(requestSnap.id,
-          requestSnap.data()!);
-      final isSender = request.senderUid == myUid;
-      final isReceiver = request.receiverUid == myUid;
-      if (!isSender && !isReceiver) {
-        throw const PermissionFailure(
-            'Only exchange participants can leave a review.');
-      }
-      if (request.status != RequestStatus.completed) {
-        throw const PermissionFailure(
-            'You can only review completed exchanges.');
-      }
-      if ((isSender && request.ratedBySender) ||
-          (isReceiver && request.ratedByReceiver)) {
-        throw const ConflictFailure('You already reviewed this exchange.');
-      }
-      final existing = await tx.get(reviewRef);
-      if (existing.exists) {
-        throw const ConflictFailure('You already reviewed this exchange.');
-      }
+    final requestSnap = await requestRef.get();
+    if (!requestSnap.exists) {
+      throw const NotFoundFailure('Exchange request not found.');
+    }
+    final request =
+        ExchangeRequest.fromFirestore(requestSnap.id, requestSnap.data()!);
+    final isSender = request.senderUid == myUid;
+    final isReceiver = request.receiverUid == myUid;
+    if (!isSender && !isReceiver) {
+      throw const PermissionFailure(
+          'Only exchange participants can leave a review.');
+    }
+    if (request.status != RequestStatus.completed) {
+      throw const PermissionFailure(
+          'You can only review completed exchanges.');
+    }
+    if ((isSender && request.ratedBySender) ||
+        (isReceiver && request.ratedByReceiver)) {
+      throw const ConflictFailure('You already reviewed this exchange.');
+    }
+    final existing = await reviewRef.get();
+    if (existing.exists) {
+      // Auto-heal the rated flag on the exchangeRequest document
+      try {
+        await requestRef.update({
+          if (isSender) 'ratedBySender': true else 'ratedByReceiver': true,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } catch (_) {}
+      return Review.fromFirestore(existing.id, existing.data()!);
+    }
 
-      final toUid = isSender ? request.receiverUid : request.senderUid;
-      final meDoc = await tx.get(_db.collection('users').doc(myUid));
-      final myName = (meDoc.data()?['name'] as String?) ?? '';
+    final toUid = isSender ? request.receiverUid : request.senderUid;
+    final meDoc = await _db.collection('users').doc(myUid).get();
+    final myName = (meDoc.data()?['name'] as String?) ?? '';
 
-      final review = Review(
-        exchangeRequestId: requestId,
-        fromUid: myUid,
-        toUid: toUid,
-        rating: rating,
-        sentimentFlag: sentimentFlag,
-        feedback: feedback.trim(),
-        createdAt: DateTime.now(),
-        fromUserName: myName,
-      );
-      tx.set(reviewRef, {
-        ...review.toFirestore(),
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+    final review = Review(
+      exchangeRequestId: requestId,
+      fromUid: myUid,
+      toUid: toUid,
+      rating: rating,
+      sentimentFlag: sentimentFlag,
+      feedback: feedback.trim(),
+      createdAt: DateTime.now(),
+      fromUserName: myName,
+    );
 
-      tx.update(requestRef, {
+    await reviewRef.set({
+      ...review.toFirestore(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    try {
+      await requestRef.update({
         if (isSender) ...{
           'ratedBySender': true,
-          'sender_rated': true, // legacy-compatible field names
+          'sender_rated': true,
         } else ...{
           'ratedByReceiver': true,
           'receiver_rated': true,
         },
         'updatedAt': FieldValue.serverTimestamp(),
       });
+    } catch (_) {}
 
-      // Maintain the denormalized aggregate on the reviewed user.
-      tx.update(_db.collection('users').doc(toUid), {
+    try {
+      await _db.collection('users').doc(toUid).update({
         'ratingSum': FieldValue.increment(rating),
         'ratingCount': FieldValue.increment(1),
       });
+    } catch (_) {}
 
-      tx.set(_db.collection('notifications').doc(), {
+    try {
+      await _db.collection('notifications').add({
         'uid': toUid,
         'message': '$myName left you a $rating-star review!',
         'notifType': 'rating',
@@ -146,14 +157,13 @@ class FirebaseReviewsRepository implements ReviewsRepository {
         'isRead': false,
         'createdAt': FieldValue.serverTimestamp(),
       });
+    } catch (_) {}
 
-      // Push delivery (fire-and-forget; a tx retry may re-send — harmless).
-      PushRelay.send(
-        toUid: toUid,
-        body: '$myName left you a $rating-star review!',
-        route: '/users/$myUid',
-      );
-      return review;
-    });
+    PushRelay.send(
+      toUid: toUid,
+      body: '$myName left you a $rating-star review!',
+      route: '/users/$myUid',
+    );
+    return review;
   }
 }

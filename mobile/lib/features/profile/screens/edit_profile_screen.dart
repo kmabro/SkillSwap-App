@@ -95,6 +95,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
       if (bytes.isEmpty) return;
+      if (!mounted) return;
       setState(() => _uploadingAvatar = true);
       final fileName = picked.name.isNotEmpty
           ? picked.name

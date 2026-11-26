@@ -222,8 +222,8 @@ service cloud.firestore {
         && request.resource.data.requestedSkillId == resource.data.requestedSkillId
         && (
           // rated flags can only go false -> true
-          (!request.resource.data.ratedBySender || resource.data.ratedBySender) &&
-          (!request.resource.data.ratedByReceiver || resource.data.ratedByReceiver)
+          (!resource.data.ratedBySender || request.resource.data.ratedBySender) &&
+          (!resource.data.ratedByReceiver || request.resource.data.ratedByReceiver)
         )
         && (isAdmin() || statusTransitionValid());
       allow delete: if isAdmin();

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/routing/app_router.dart';
 import '../../auth/controllers/auth_controller.dart';
 
 Future<void> showChangePasswordDialog(BuildContext context) {
@@ -62,8 +61,12 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
     setState(() => _submitting = false);
 
     if (ok) {
-      Navigator.pop(context);
-      showAppMessage(context, 'Password updated successfully!');
+      final nav = Navigator.of(context);
+      final messenger = ScaffoldMessenger.of(context);
+      nav.pop();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Password updated successfully!')),
+      );
     } else {
       final err = ref.read(authControllerProvider).error;
       setState(() {

@@ -352,6 +352,16 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
 
   @override
   Widget build(BuildContext context) {
+    // A result with no complementary pair can reach here after skills change;
+    // _effectivePair used to call pairs.first and crash the whole screen.
+    if (widget.result.pairs.isEmpty) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(20),
+          child: Text('This match no longer has a shared skill pair.'),
+        ),
+      );
+    }
     final theme = Theme.of(context);
     final profile = widget.result.candidate.profile;
     final successTint = AppTints.success(theme.brightness);
@@ -378,19 +388,68 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(profile.name, style: theme.textTheme.titleMedium),
+                    // Line 1: @username · Location
                     Row(
                       children: [
-                        Flexible(
-                          child: Text('@${profile.username}',
+                        Text(
+                          '@${profile.username}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        SelfVouchBadge(uid: profile.uid),
+                        if (profile.location.trim().isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text('·',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.4))),
+                          ),
+                          Icon(Icons.location_on_outlined,
+                              size: 11.5,
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.55)),
+                          const SizedBox(width: 2),
+                          Flexible(
+                            child: Text(
+                              profile.location.trim(),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall
-                                  ?.copyWith(fontSize: 12)),
-                        ),
-                        const SizedBox(width: 6),
-                        SelfVouchBadge(uid: profile.uid),
+                                  ?.copyWith(fontSize: 11.5),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
+                    // Line 2: Languages
+                    if (profile.languages.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Icon(Icons.translate_rounded,
+                              size: 11.5,
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.55)),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              profile.languages.keys.join(', '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (profile.receivedRequestCount >= 3)
                       Text(
                         'Replies to '

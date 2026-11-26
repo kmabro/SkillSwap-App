@@ -290,7 +290,6 @@ class LearningLogCard extends ConsumerWidget {
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => onSubmit(),
                     decoration: const InputDecoration(
-                      hintText: 'What did you cover? Homework? Links?',
                       isDense: true,
                     ),
                   ),

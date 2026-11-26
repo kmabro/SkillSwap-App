@@ -524,6 +524,24 @@ class FirebaseRequestsRepository implements RequestsRepository {
           'createdAt': FieldValue.serverTimestamp(),
         });
       }
+
+      // Notify the partner that this user has joined / opened the session
+      final otherUid = actorUid == current.senderUid
+          ? current.receiverUid
+          : current.senderUid;
+      final actorName = actorUid == current.senderUid
+          ? current.senderName
+          : current.receiverName;
+
+      tx.set(_db.collection('notifications').doc(), {
+        'uid': otherUid,
+        'message': '$actorName has joined the video session! Tap to enter.',
+        'notifType': 'request',
+        'route': '/session/$requestId',
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
       return updated;
     });
   }

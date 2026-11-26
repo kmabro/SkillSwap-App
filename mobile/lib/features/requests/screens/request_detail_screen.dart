@@ -4,18 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/pressable_scale.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/states.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/logic/request_lifecycle.dart';
 import '../../../domain/models/exchange_request.dart';
-import '../../../services/ai/ai_service.dart';
 import '../../../services/notifications/session_reminders.dart';
 import '../../../services/repository_providers.dart';
-import '../../matching/controllers/matches_controller.dart'
-    show sendExchangeRequest;
-import '../../reviews/widgets/review_dialog.dart';
 import '../widgets/exchange_extras.dart';
 import '../widgets/exchange_timeline.dart';
 import 'requests_screen.dart' show CounterOfferSheet;
@@ -34,7 +29,6 @@ class RequestDetailScreen extends ConsumerStatefulWidget {
 
 class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   bool _busy = false;
-  bool _generatingPlan = false;
   final _noteController = TextEditingController();
 
   @override
@@ -103,31 +97,6 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     );
   }
 
-  /// Generate (or regenerate) the AI 4-week learning plan and persist it on
-  /// the exchange document.
-  Future<void> _generatePlan(ExchangeRequest request) async {
-    if (_generatingPlan) return;
-    setState(() => _generatingPlan = true);
-    try {
-      final plan = await ref.read(aiServiceProvider).generateLearningPlan(
-            teachSkill: request.effectiveOfferedSkillName,
-            learnSkill: request.effectiveRequestedSkillName,
-            learnerLevel: 'Intermediate',
-            teacherLevel: 'Expert',
-          );
-      await ref
-          .read(requestsRepositoryProvider)
-          .saveLearningPlan(request.id, plan);
-      if (mounted) showAppMessage(context, 'Learning plan ready!');
-    } on AiException catch (e) {
-      if (mounted) showAppError(context, e);
-    } catch (e) {
-      if (mounted) showAppError(context, e);
-    } finally {
-      if (mounted) setState(() => _generatingPlan = false);
-    }
-  }
-
   Future<void> _addNote(ExchangeRequest request) async {
     final myUid = ref.read(currentUidProvider);
     if (myUid == null) return;
@@ -145,40 +114,6 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     } catch (e) {
       if (mounted) showAppError(context, e);
     }
-  }
-
-  /// One tap to start the next round with the same person and skills.
-  Future<void> _exchangeAgain(ExchangeRequest request) async {
-    final myUid = ref.read(currentUidProvider)!;
-    final iAmSender = request.senderUid == myUid;
-    // The original sender teaches the offered skill; from the other side the
-    // directions swap so the new request always has me as the sender.
-    final teachId = iAmSender
-        ? request.effectiveOfferedSkillId
-        : request.effectiveRequestedSkillId;
-    final teachName = iAmSender
-        ? request.effectiveOfferedSkillName
-        : request.effectiveRequestedSkillName;
-    final learnId = iAmSender
-        ? request.effectiveRequestedSkillId
-        : request.effectiveOfferedSkillId;
-    final learnName = iAmSender
-        ? request.effectiveRequestedSkillName
-        : request.effectiveOfferedSkillName;
-
-    await _run(() async {
-      final error = await sendExchangeRequest(
-        ref,
-        iAmSender ? request.receiverUid : request.senderUid,
-        teachSkillId: teachId,
-        teachSkillName: teachName,
-        receiveSkillId: learnId,
-        receiveSkillName: learnName,
-      );
-      if (mounted) {
-        showAppMessage(context, error ?? 'New exchange request sent!');
-      }
-    });
   }
 
   @override
@@ -214,7 +149,17 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           final r = snap.data;
           if (r == null) {
             return Scaffold(
-              appBar: AppBar(),
+              appBar: AppBar(
+                leading: BackButton(
+                  onPressed: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go('/requests');
+                    }
+                  },
+                ),
+              ),
               body: const EmptyState(
                   icon: Icons.search_off, title: 'Request not found'),
             );
@@ -230,10 +175,20 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
       BuildContext context, ExchangeRequest request, String myUid) {
     final iAmSender = request.senderUid == myUid;
     final otherName = iAmSender ? request.receiverName : request.senderName;
-    final otherUid = iAmSender ? request.receiverUid : request.senderUid;
 
     return Scaffold(
-      appBar: AppBar(title: Text('Exchange with $otherName')),
+      appBar: AppBar(
+        leading: BackButton(
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/requests');
+            }
+          },
+        ),
+        title: Text('Exchange with $otherName'),
+      ),
       body: _busy
           ? const Stack(children: [
               Positioned.fill(child: Opacity(opacity: 0.5, child: ColoredBox(color: Colors.black12))),
@@ -328,15 +283,6 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                 const SizedBox(height: 16),
                 ExchangeTimelineCard(request: request),
                 const SizedBox(height: 16),
-                // ---- AI learning plan (accepted onward).
-                if (request.status.isAcceptedLike) ...[
-                  LearningPlanCard(
-                    plan: request.learningPlan,
-                    generating: _generatingPlan,
-                    onGenerate: () => _generatePlan(request),
-                  ),
-                  const SizedBox(height: 16),
-                ],
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -371,14 +317,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                         child: const Text('Reject counter-offer'),
                       ),
                     ],
-                    // ---- Completion handshake.
-                    if (request.status == RequestStatus.accepted) ...[
-                      FilledButton.tonal(
-                        onPressed: () => _perform(
-                            request, myUid, RequestAction.markComplete),
-                        child: const Text('Mark as completed'),
-                      ),
-                    ],
+                    // ---- Completion confirmation (handshake from partner).
                     if (request.status ==
                         RequestStatus.awaitingConfirmation) ...[
                       FilledButton.tonal(
@@ -392,45 +331,6 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                         child: const Text('Not done yet'),
                       ),
                     ],
-                    // ---- Session: recurring meetings throughout the exchange.
-                    if (request.status.isAcceptedLike &&
-                        request.status != RequestStatus.completed) ...[
-                      PressableScale(
-                        onTap: () =>
-                            context.push('/sessions/${request.id}/enter'),
-                        child: Container(
-                          height: 50,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF32C985), Color(0xFF00C49F)],
-                            ),
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF32C985).withValues(alpha: 0.35),
-                                blurRadius: 14,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.videocam_rounded, color: Colors.white, size: 22),
-                              SizedBox(width: 8),
-                              Text(
-                                'Open Video Session (Jitsi)',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 14.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
                     // ---- Schedule (pending/countered only).
                     if (request.status == RequestStatus.pending ||
                         request.status == RequestStatus.countered) ...[
@@ -442,37 +342,6 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                             : 'Change / accept time'),
                       ),
                     ],
-                    // ---- Rate after completion.
-                    if (request.status == RequestStatus.completed) ...[
-                      if ((iAmSender && !request.ratedBySender) ||
-                          (!iAmSender && !request.ratedByReceiver))
-                        FilledButton.icon(
-                          onPressed: () => ReviewDialog.show(
-                            context,
-                            requestId: request.id,
-                            otherName: otherName,
-                            onSubmitted: () {
-                              ref.invalidate(completedRequestsProvider);
-                              if (mounted) setState(() {});
-                            },
-                          ),
-                          icon: const Icon(Icons.star_outline),
-                          label: const Text('Rate exchange'),
-                        )
-                      else
-                        const Chip(label: Text('You already rated')),
-                      OutlinedButton.icon(
-                        onPressed: _busy ? null : () => _exchangeAgain(request),
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Exchange again'),
-                      ),
-                      SessionRecapCard(request: request),
-                    ],
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/chat/$otherUid'),
-                      icon: const Icon(Icons.chat_bubble_outline),
-                      label: const Text('Chat'),
-                    ),
                   ],
                 ),
                 // ---- Shared learning log (accepted onward).

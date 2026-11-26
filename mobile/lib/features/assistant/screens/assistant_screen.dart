@@ -85,6 +85,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
   Future<void> _reset() async {
     Haptics.selection();
     await ref.read(assistantRepositoryProvider).reset();
+    if (!mounted) return;
     setState(() => _messages.clear());
   }
 

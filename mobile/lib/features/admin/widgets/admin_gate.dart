@@ -177,6 +177,7 @@ class _AdminGateState extends State<AdminGate> {
       final account =
           await googleSignIn.signInSilently() ?? await googleSignIn.signIn();
       if (account == null) {
+        if (!mounted) return;
         setState(() => _error = 'Google sign-in was cancelled.');
         return;
       }
@@ -189,6 +190,7 @@ class _AdminGateState extends State<AdminGate> {
       );
       AdminSession.unlock(user.uid);
     } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = switch (e.code) {
           'too-many-requests' =>
@@ -197,6 +199,7 @@ class _AdminGateState extends State<AdminGate> {
         };
       });
     } catch (_) {
+      if (!mounted) return;
       setState(() =>
           _error = 'Could not verify your Google account. Try again.');
     } finally {

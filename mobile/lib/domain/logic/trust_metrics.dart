@@ -63,7 +63,6 @@ class Presence {
     if (lastSeenAt == null) return 'Last seen a while ago';
     final diff = now.difference(lastSeenAt);
     if (diff.inSeconds < 90) return 'Active now';
-    if (diff.inSeconds < 60) return 'just now';
     if (diff.inMinutes < 60) {
       final m = diff.inMinutes;
       return '$m minute${m == 1 ? '' : 's'} ago';

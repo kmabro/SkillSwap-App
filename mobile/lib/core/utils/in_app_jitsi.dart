@@ -12,12 +12,14 @@ class InAppJitsi {
     required BuildContext context,
     required String meetingUrl,
     required String exchangeTitle,
+    String? displayName,
     VoidCallback? onClosed,
   }) async {
     await launchInAppJitsiPlatform(
       context: context,
       meetingUrl: meetingUrl,
       exchangeTitle: exchangeTitle,
+      displayName: displayName,
       onClosed: onClosed,
     );
   }

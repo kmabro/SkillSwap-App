@@ -50,7 +50,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     if (profile == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Profile')),
+        appBar: AppBar(
+          leading: isMe
+              ? null
+              : BackButton(
+                  onPressed: () =>
+                      context.canPop() ? context.pop() : context.go('/explore'),
+                ),
+          title: const Text('Profile'),
+        ),
         body: ListView(
           padding: const EdgeInsets.only(bottom: 24),
           children: const [
@@ -95,6 +103,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: isMe
+            ? null
+            : BackButton(
+                onPressed: () =>
+                    context.canPop() ? context.pop() : context.go('/explore'),
+              ),
         title: Text(isMe ? 'My profile' : profile.name),
         actions: [
           IconButton(

@@ -299,6 +299,7 @@ class _RequestTile extends ConsumerStatefulWidget {
 
 class _RequestTileState extends ConsumerState<_RequestTile> {
   bool _busy = false;
+  bool _localRated = false;
 
   Future<void> _perform(
     RequestAction action, {
@@ -352,9 +353,10 @@ class _RequestTileState extends ConsumerState<_RequestTile> {
   Widget _buildInlineActions(
       BuildContext context, bool iAmSender, String otherUid) {
     final status = widget.request.status;
-    final hasRated = iAmSender
-        ? widget.request.ratedBySender
-        : widget.request.ratedByReceiver;
+    final hasRated = (iAmSender
+            ? widget.request.ratedBySender
+            : widget.request.ratedByReceiver) ||
+        _localRated;
 
     if (_busy) {
       return const Padding(
@@ -540,6 +542,7 @@ class _RequestTileState extends ConsumerState<_RequestTile> {
                 requestId: widget.request.id,
                 otherName: otherName,
                 onSubmitted: () {
+                  if (mounted) setState(() => _localRated = true);
                   ref.invalidate(completedRequestsProvider);
                 },
               );

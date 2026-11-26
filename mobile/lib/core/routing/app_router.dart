@@ -402,6 +402,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) =>
             _pushPage(ProfileScreen(userId: state.pathParameters['uid'])),
       ),
+      // Chat/inbox profile taps push /profile/<uid> — keep that URL valid
+      // instead of dropping the user on the "page not available" screen.
+      GoRoute(
+        path: '/profile/:uid',
+        pageBuilder: (context, state) =>
+            _pushPage(ProfileScreen(userId: state.pathParameters['uid'])),
+      ),
     ],
   );
 });

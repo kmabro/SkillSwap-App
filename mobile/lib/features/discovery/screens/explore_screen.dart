@@ -1051,47 +1051,33 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                     : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
               ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Headers Row
-                const Row(
-                  children: [
-                    Text(
-                      'YOU TEACH',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.primaryColor,
-                        letterSpacing: 0.5,
+                // Left Column: You Teach
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'YOU TEACH',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.primaryColor,
+                          letterSpacing: 0.5,
+                        ),
                       ),
-                    ),
-                    Spacer(),
-                    Text(
-                      'THEY TEACH',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.secondaryColor,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                // Skills & Centered Swap Icon Row
-                Row(
-                  children: [
-                    // Left Skill Pod: You Teach
-                    Expanded(
-                      child: distinctTeach.length > 1
+                      const SizedBox(height: 5),
+                      distinctTeach.length > 1
                           ? Container(
-                              height: 36,
+                              height: 38,
                               alignment: Alignment.centerLeft,
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
                               decoration: BoxDecoration(
                                 color: AppTheme.primaryColor.withValues(alpha: 0.07),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                     color: AppTheme.primaryColor
                                         .withValues(alpha: 0.25)),
@@ -1135,12 +1121,12 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                               ),
                             )
                           : Container(
-                              height: 36,
+                              height: 38,
                               alignment: Alignment.centerLeft,
-                              padding: const EdgeInsets.symmetric(horizontal: 9),
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
                               decoration: BoxDecoration(
                                 color: AppTheme.primaryColor.withValues(alpha: 0.07),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                     color: AppTheme.primaryColor
                                         .withValues(alpha: 0.20)),
@@ -1153,47 +1139,63 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                                     fontSize: 12, fontWeight: FontWeight.w700),
                               ),
                             ),
-                    ),
+                    ],
+                  ),
+                ),
 
-                    // Center floating swap badge (centered between the two skill pods)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: theme.colorScheme.outlineVariant
-                                .withValues(alpha: 0.6),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              blurRadius: 3,
-                              offset: const Offset(0, 1),
-                            ),
-                          ],
+                // Center floating swap badge (centered between both skill pods)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14, left: 8, right: 8),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppTheme.primaryColor.withValues(alpha: 0.25),
+                        width: 1.5,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.06),
+                          blurRadius: 4,
+                          offset: const Offset(0, 1),
                         ),
-                        child: const Center(
-                          child: Icon(Icons.swap_horiz_rounded,
-                              size: 16, color: AppTheme.primaryColor),
+                      ],
+                    ),
+                    child: const Center(
+                      child: Icon(Icons.swap_horiz_rounded,
+                          size: 16, color: AppTheme.primaryColor),
+                    ),
+                  ),
+                ),
+
+                // Right Column: They Teach
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'THEY TEACH',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.secondaryColor,
+                          letterSpacing: 0.5,
                         ),
                       ),
-                    ),
-
-                    // Right Skill Pod: They Teach
-                    Expanded(
-                      child: matchingReceive.length > 1
+                      const SizedBox(height: 5),
+                      matchingReceive.length > 1
                           ? Container(
-                              height: 36,
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              height: 38,
+                              alignment: Alignment.centerLeft,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
                               decoration: BoxDecoration(
                                 color: AppTheme.secondaryColor
                                     .withValues(alpha: 0.07),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                     color: AppTheme.secondaryColor
                                         .withValues(alpha: 0.25)),
@@ -1205,7 +1207,6 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                                     value: _effectivePair.receiveSkill.skillId,
                                     isExpanded: true,
                                     isDense: true,
-                                    alignment: AlignmentDirectional.centerEnd,
                                     icon: const Icon(Icons.arrow_drop_down_rounded,
                                         size: 18, color: AppTheme.secondaryColor),
                                     items: [
@@ -1216,7 +1217,6 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                                             s.displayLabel,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            textAlign: TextAlign.end,
                                             style: const TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700),
@@ -1234,13 +1234,13 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                               ),
                             )
                           : Container(
-                              height: 36,
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.symmetric(horizontal: 9),
+                              height: 38,
+                              alignment: Alignment.centerLeft,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
                               decoration: BoxDecoration(
                                 color: AppTheme.secondaryColor
                                     .withValues(alpha: 0.07),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                     color: AppTheme.secondaryColor
                                         .withValues(alpha: 0.20)),
@@ -1249,13 +1249,12 @@ class _ExploreMatchCardState extends ConsumerState<_ExploreMatchCard> {
                                 receiveText,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.end,
                                 style: const TextStyle(
                                     fontSize: 12, fontWeight: FontWeight.w700),
                               ),
                             ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),

@@ -15,7 +15,6 @@ import '../../../core/widgets/three_d_elements.dart';
 import '../../../core/widgets/user_widgets.dart';
 import '../../../services/repository_providers.dart';
 import '../../reviews/screens/rate_screen.dart' show requestProvider;
-import '../../reviews/widgets/review_dialog.dart';
 
 /// Live exchange-session screen: open the Jitsi meeting, heartbeat presence
 /// every 20 s, leave on exit, complete when done (web session_entry parity).
@@ -32,7 +31,7 @@ class SessionEntryScreen extends ConsumerStatefulWidget {
 class _SessionEntryScreenState extends ConsumerState<SessionEntryScreen> {
   Timer? _heartbeat;
   bool _opening = false;
-  bool _busy = false;
+  bool? _lastPartnerOnline;
 
   @override
   void dispose() {
@@ -48,15 +47,25 @@ class _SessionEntryScreenState extends ConsumerState<SessionEntryScreen> {
     super.dispose();
   }
 
-  Future<void> _open() async {
+  /// Starts the session in Firestore and immediately opens the in-app video session.
+  Future<void> _startAndLaunch(String otherName, {String? existingLink}) async {
     final uid = ref.read(currentUidProvider);
     if (uid == null || _opening) return;
-    Haptics.light();
+    Haptics.selection();
     setState(() => _opening = true);
+    String targetLink = existingLink ?? '';
     try {
-      await ref.read(requestsRepositoryProvider).openSession(widget.requestId, uid);
+      final updated = await ref
+          .read(requestsRepositoryProvider)
+          .openSession(widget.requestId, uid);
+      if (targetLink.isEmpty) {
+        targetLink = updated.sessionLink ?? '';
+      }
+      if (targetLink.contains('meet.jit.si')) {
+        targetLink = targetLink.replaceAll('meet.jit.si', 'jitsi.riot.im');
+      }
       _heartbeat?.cancel();
-      _heartbeat = Timer.periodic(const Duration(seconds: 20), (_) {
+      _heartbeat = Timer.periodic(const Duration(seconds: 15), (_) {
         ref
             .read(requestsRepositoryProvider)
             .sessionHeartbeat(widget.requestId, uid)
@@ -64,8 +73,16 @@ class _SessionEntryScreenState extends ConsumerState<SessionEntryScreen> {
       });
     } catch (e) {
       if (mounted) showAppError(context, e);
+      if (mounted) setState(() => _opening = false);
+      return;
     } finally {
       if (mounted) setState(() => _opening = false);
+    }
+
+    if (mounted && targetLink.isNotEmpty) {
+      await _launchMeeting(targetLink, otherName);
+    } else if (mounted) {
+      showAppMessage(context, 'Room initialized. Tap again to launch.');
     }
   }
 
@@ -76,10 +93,12 @@ class _SessionEntryScreenState extends ConsumerState<SessionEntryScreen> {
       return;
     }
     Haptics.selection();
+    final myName = ref.read(meProvider).value?.name ?? 'Member';
     await InAppJitsi.launchSession(
       context: context,
       meetingUrl: link,
       exchangeTitle: 'Session with $otherName',
+      displayName: myName,
       onClosed: () {
         if (mounted) {
           ref.invalidate(requestProvider(widget.requestId));
@@ -88,70 +107,15 @@ class _SessionEntryScreenState extends ConsumerState<SessionEntryScreen> {
     );
   }
 
-  Future<void> _complete(String otherName) async {
-    final uid = ref.read(currentUidProvider);
-    if (uid == null || _busy) return;
-    Haptics.light();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Complete this exchange?'),
-        content: const Text(
-            'Both participants will be marked as finished. '
-            'You will then be prompted to rate and review each other.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Complete & Rate'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    setState(() => _busy = true);
-    try {
-      await ref
-          .read(requestsRepositoryProvider)
-          .completeSession(widget.requestId, uid);
-      if (mounted) {
-        Haptics.success();
-        await ReviewDialog.show(
-          context,
-          requestId: widget.requestId,
-          otherName: otherName,
-          onSubmitted: () {
-            if (context.mounted) context.go('/requests');
-          },
-        );
-      }
-    } catch (e) {
-      if (mounted) showAppError(context, e);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final myUid = ref.watch(currentUidProvider);
     final request = ref.watch(requestProvider(widget.requestId));
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Exchange Session'),
-        actions: [
-          IconButton(
-            tooltip: 'View Exchange Details',
-            icon: const Icon(Icons.info_outline_rounded),
-            onPressed: () => context.push('/requests/${widget.requestId}'),
-          ),
-        ],
       ),
       body: request.when(
         loading: () => const LoadingView(),
@@ -190,6 +154,20 @@ class _SessionEntryScreenState extends ConsumerState<SessionEntryScreen> {
           final getSkill = iAmSender
               ? r.effectiveRequestedSkillName
               : r.effectiveOfferedSkillName;
+
+          final otherPing = iAmSender ? r.receiverLastPingAt : r.senderLastPingAt;
+          final isPartnerOnline = otherPing != null &&
+              DateTime.now().difference(otherPing).inSeconds < 45;
+
+          if (_lastPartnerOnline == false && isPartnerOnline) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                Haptics.success();
+                showAppMessage(context, '🎉 $otherName has joined the video session!');
+              }
+            });
+          }
+          _lastPartnerOnline = isPartnerOnline;
 
           return MeshAtmosphere(
             primaryGlow: started ? const Color(0xFF32C985) : const Color(0xFF7515D5),
@@ -403,154 +381,58 @@ class _SessionEntryScreenState extends ConsumerState<SessionEntryScreen> {
                 ),
                 const SizedBox(height: 18),
 
-                // 3. Action Controls
-                if (!started)
-                  PressableScale(
-                    onTap: _opening ? null : _open,
-                    child: Container(
-                      height: 52,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF7515D5), Color(0xFFA020F0)],
+                // 3. Action Controls: Direct In-App Video Launch
+                PressableScale(
+                  onTap: _opening ? null : () => _startAndLaunch(otherName, existingLink: link),
+                  child: Container(
+                    height: 54,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: started
+                            ? const [Color(0xFF32C985), Color(0xFF00C49F)]
+                            : const [Color(0xFF7515D5), Color(0xFFA020F0)],
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: (started ? AppTheme.successColor : AppTheme.primaryColor)
+                              .withValues(alpha: 0.38),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
                         ),
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.primaryColor.withValues(alpha: 0.38),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: _opening
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Start Video Session',
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ),
+                      ],
                     ),
-                  ),
-
-                if (started) ...[
-                  // Primary Join Button (In-app Jitsi)
-                  PressableScale(
-                    onTap: link.isEmpty ? null : () => _launchMeeting(link, otherName),
-                    child: Container(
-                      height: 54,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF32C985), Color(0xFF00C49F)],
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.successColor.withValues(alpha: 0.38),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.videocam_rounded, color: Colors.white, size: 24),
-                          SizedBox(width: 10),
-                          Text(
-                            'Enter Video Session',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Complete Session
-                  BentoCard(
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    radius: 14,
-                    onTap: _busy ? null : () => _complete(otherName),
                     child: Center(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.check_circle_outline_rounded,
-                              size: 18, color: AppTheme.successColor),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Complete Session & Rate',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: isDark ? Colors.white : theme.colorScheme.onSurface,
+                      child: _opening
+                          ? const SizedBox(
+                              height: 22,
+                              width: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  started ? Icons.videocam_rounded : Icons.play_arrow_rounded,
+                                  color: Colors.white,
+                                  size: 24,
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  started ? 'Enter Video Session' : 'Start Video Session',
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
-                      ),
                     ),
-                  ),
-                ],
-
-                const SizedBox(height: 18),
-
-                // 4. Guidelines & Rules Card
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.04)
-                        : Colors.black.withValues(alpha: 0.03),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.06)
-                          : Colors.black.withValues(alpha: 0.05),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.shield_outlined,
-                        size: 20,
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.50),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'SkillSwap sessions are encrypted. Mutual respect and fair time division (50/50 split) are strictly required.',
-                          style: TextStyle(
-                            fontSize: 11,
-                            height: 1.35,
-                            color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                          ),
-                        ),
-                      ),
-                    ],
                   ),
                 ),
               ],

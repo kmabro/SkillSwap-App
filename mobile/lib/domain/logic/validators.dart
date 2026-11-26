@@ -224,8 +224,6 @@ class Validators {
     if (_techCasingMap.containsKey(lower)) {
       return _techCasingMap[lower]!;
     }
-    if (lower == 'ios') return 'iOS';
-    if (lower == 'macos') return 'macOS';
 
     // Keep already well-formed short acronyms (e.g. CAD, AWS, SEO)
     if (word.length >= 2 &&

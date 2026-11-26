@@ -395,7 +395,7 @@ class FirebaseChatRepository implements ChatRepository {
       final updateKey = participants[0] == myUid ? 'unreadByA' : 'unreadByB';
       await convRef.update({
         'markedUnreadBy': FieldValue.arrayUnion([myUid]),
-        updateKey: 0,
+        updateKey: FieldValue.increment(1),
       });
     } catch (_) {}
   }

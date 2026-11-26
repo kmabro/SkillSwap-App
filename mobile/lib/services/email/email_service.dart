@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/config/app_config_values.dart';
@@ -72,13 +73,9 @@ class EmailService {
           .timeout(const Duration(seconds: 15));
       // Non-200s (401/429/5xx) are logged nowhere user-facing on purpose:
       // lifecycle email delivery is best-effort by design.
-      assert(() {
-        if (response.statusCode != 200) {
-          // ignore: avoid_print
-          print('EmailService: proxy returned HTTP ${response.statusCode}');
-        }
-        return true;
-      }());
+      if (response.statusCode != 200) {
+        debugPrint('EmailService: proxy returned HTTP ${response.statusCode}');
+      }
     } catch (_) {
       // Deliberately swallowed: an email outage must never surface in the UI.
     }

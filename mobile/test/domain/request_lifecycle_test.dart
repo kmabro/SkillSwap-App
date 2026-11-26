@@ -356,7 +356,7 @@ void main() {
     test('ensureSessionLink builds deterministic Jitsi room', () {
       final link = RequestLifecycle.ensureSessionLink('req42');
       expect(link.room, 'skillswap-exchange-req42');
-      expect(link.link, 'https://meet.jit.si/skillswap-exchange-req42');
+      expect(link.link, 'https://jitsi.riot.im/skillswap-exchange-req42');
     });
 
     test('sender proposes first; other participant accepts', () {

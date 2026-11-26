@@ -295,6 +295,7 @@ flutter test      # all tests passing
 | "Cloudinary is not configured" when uploading | Add the two CLOUDINARY defines (Step 7) |
 | Cloudinary "File format not allowed" | Your preset's allowed-formats is stricter than the app's — align it with Step 6 |
 | Assistant says not configured | Add `ASSISTANT_API_BASE_URL` (proxy) or `--dart-define=GROQ_API_KEY=...` (direct, dev only) |
+| Web: uniform gray slab instead of the app (worst under DevTools device emulation) | Chromium/Flutter-web presentation failure (GPU context loss or stalled compositor) — **not an app bug**. The bootstrap watchdog (`web/index.html`) auto-reloads up to twice per session. Manual: F5 / Ctrl+Shift+R. Prevent: reload the page *after* enabling device emulation; prefer real window resizing for responsive testing; build with `flutter build web --release --pwa-strategy=none` (no service worker — a stale cached bundle causes the same gray slab) and serve with `python serve_nocache.py` from the repo root |
 
 ## Free-tier notes (verified Oct 2026)
 

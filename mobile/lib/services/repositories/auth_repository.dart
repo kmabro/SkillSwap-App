@@ -181,7 +181,10 @@ class FirebaseAuthRepository implements AuthRepository {
     } on Failure {
       rethrow;
     } catch (e) {
-      throw AuthFailure('Registration failed: $e');
+      if (kDebugMode) {
+        throw AuthFailure('Registration failed: $e');
+      }
+      throw const AuthFailure('Registration failed. Please try again.');
     }
   }
 
@@ -266,11 +269,13 @@ class FirebaseAuthRepository implements AuthRepository {
   @override
   Future<AppAuthUser> signInWithGoogle({bool allowNewUsers = true}) async {
     try {
+      const serverClientId = String.fromEnvironment(
+        'GOOGLE_SERVER_CLIENT_ID',
+        defaultValue: AppConfigValues.googleServerClientId,
+      );
       final googleSignIn = GoogleSignIn(
-        serverClientId: const String.fromEnvironment(
-          'GOOGLE_SERVER_CLIENT_ID',
-          defaultValue: AppConfigValues.googleServerClientId,
-        ),
+        clientId: kIsWeb ? serverClientId : null,
+        serverClientId: serverClientId,
       );
       final googleUser = await googleSignIn.signIn();
       if (googleUser == null) {
@@ -344,6 +349,12 @@ class FirebaseAuthRepository implements AuthRepository {
     } on Failure {
       rethrow;
     } catch (e) {
+      final errStr = e.toString();
+      if (errStr.contains('10') || errStr.contains('12500')) {
+        throw const AuthFailure(
+            'Google Sign-In configuration error: Ensure this app\'s SHA-1 fingerprint '
+            'is added to Firebase Console under Project Settings -> Android App.');
+      }
       throw AuthFailure('Google sign-in failed: $e');
     }
   }

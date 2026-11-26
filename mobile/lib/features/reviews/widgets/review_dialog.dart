@@ -85,7 +85,6 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog> {
       if (mounted) {
         Haptics.success();
         Navigator.pop(context);
-        showAppMessage(context, 'Thanks for your review!');
         widget.onSubmitted?.call();
       }
     } catch (e) {
