@@ -1,94 +1,108 @@
-# SkillSwap — Mobile App (Flutter + Firebase + Cloudinary)
+# SkillSwap — Peer-to-Peer Student Skill Exchange Platform
 
-SkillSwap is a peer-to-peer skill-exchange platform: teach what you know,
-learn what you need — no money involved.
+> **Academic Project Exhibition & Production Release**  
+> **Developed By:** Khan Muhammad *(Lead Full-Stack Developer)*  
+> **Project Supervisor:** Engr. Umair Ayaz Kamangar *(Instructor & Project Advisor)*  
+> **Live Web Application:** [https://skillswapweb.com](https://skillswapweb.com)  
+> **Download Mobile App:** [`SkillSwap.apk`](SkillSwap.apk) *(Release binary in repository root)*
 
-This repository contains the **mobile app** (`mobile/`). The original
-Flask/MySQL web app was removed from the working tree; it remains fully
-recoverable from git history:
+---
 
-```bash
-git checkout HEAD -- app.py templates static schema.sql requirements.txt
+## 📖 Overview & Project Origin
+
+**SkillSwap** is a decentralized, peer-to-peer knowledge exchange platform designed for university students: *teach what you know, learn what you need — zero monetary cost*.
+
+The platform originated from an academic **Database Management Systems (DBMS)** project reference, originally exploring relational schema designs, entity relationships, and transactional integrity for skill-matching systems. It has since evolved into a production-grade, reactive cross-platform ecosystem built with **Flutter 3.x (Dart)**, **Cloud Firestore**, **Firebase Authentication**, **WebRTC / Jitsi Meet**, and **Cloudinary**.
+
+---
+
+## ✨ Key Features & Architecture
+
+### 1. 🎯 Intelligent Reciprocal Skill Matching Engine
+- **Double Coincidence of Wants**: A match only exists when Student A teaches what Student B seeks, and Student B teaches what Student A seeks.
+- **Pedagogical Level Matrix**: Evaluates skill level differences ($\Delta_{\text{level}}$) to score mentor-mentee, peer-tutor, and collaborative study pairs (+10 to +30 pts).
+- **Multi-Factor Compatibility Formula**: A 4-dimensional scoring model (Skill Synergy, Language Alignment, Schedule Overlap, and Community Trust) generating a transparent Match Strength (30%–99%).
+
+### 2. 📹 Integrated 1-on-1 Video Classrooms
+- Low-latency, origin-verified in-app video powered by **WebRTC / Jitsi Meet**.
+- Containment iframe security allowlisting with picture-in-picture, screen sharing, and session tracking.
+
+### 3. 💬 Real-Time Direct Messaging
+- Instant peer chat with typing indicators, unread badges, and message status receipts powered by Firestore real-time snapshots.
+
+### 4. 🛡️ Trust & Verification System
+- Reciprocal 5-star ratings, peer reviews, automated 30-day stale exchange sweeps, and verified student profile completeness badges.
+
+### 5. 🤖 AI Learning Assistant
+- Conversational AI powered by Groq Llama-3 to suggest personalized skill swap curricula, study schedules, and project roadmaps.
+
+### 6. 🌐 Cross-Platform Parity
+- **Web App**: Live with responsive desktop/tablet layout at [skillswapweb.com](https://skillswapweb.com).
+- **Android App**: Native release APK with full Google Play Services OAuth integration ([`SkillSwap.apk`](SkillSwap.apk)).
+
+---
+
+## 🛠️ Technology Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | Flutter 3.x (Dart), Riverpod State Management, GoRouter, Material 3 |
+| **Backend & Database** | Firebase Authentication (OAuth2 Google & Email/Password), Cloud Firestore |
+| **Real-Time Video** | Jitsi Meet WebRTC (Embedded Web & Mobile Launcher) |
+| **Media & Storage** | Cloudinary Unsigned CDN (Zero storage cost) |
+| **AI Engine** | Groq API (Llama-3.1-8B-Instant) |
+| **Hosting & CDN** | Firebase Hosting (Global HTTPS CDN at `skillswapweb.com`) |
+
+---
+
+## 📁 Repository Structure
+
+```text
+├── SkillSwap.apk              # Production release Android APK (Ready to install)
+├── docs/                      # Architectural documentation & migration audits
+│   ├── FLUTTER_FIREBASE_MIGRATION.md
+│   └── PROJECT_REVIEW.md
+├── mobile/                    # Complete Flutter cross-platform source code
+│   ├── lib/
+│   │   ├── core/              # Theme, router, security utils, configs
+│   │   ├── domain/            # Models, enums, matching engine logic
+│   │   ├── features/          # UI feature screens (Matching, Requests, Sessions, Chat, Profile)
+│   │   └── services/          # Firebase repositories & Cloudinary client
+│   ├── web/                   # Web application entry point (index.html with Google OAuth)
+│   ├── firestore.rules        # Production Firestore security rules
+│   └── firebase.json          # Firebase Hosting and Emulator configurations
+├── tools/                     # Support services & relay tools
+│   └── email-service/         # Push & email notification service
+└── README.md                  # Project exhibition overview & documentation
 ```
 
-**Stack:** Firebase Auth + Firestore (free Spark plan) • Cloudinary for
-profile pictures and chat attachments (free tier) • **no Firebase Storage,
-no paid services**.
+---
 
-## Quick start (Android Studio + your phone)
+## 🚀 Getting Started (Local Development)
 
-Full beginner guide with screenshots-level detail: **[mobile/README.md](mobile/README.md)**
-(Firebase project → Email/Password auth → Firestore + rules → Android app
-registration → google-services.json → Cloudinary preset → run).
+### Prerequisites
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) (3.24+ recommended)
+- Android Studio / VS Code with Flutter extension
+- Firebase CLI (`npm install -g firebase-tools`)
 
-1. **Open** Android Studio → *Open* → select the `mobile/` folder
-   (Flutter plugin required).
-2. **Connect your phone**: Settings → About phone → tap *Build number*
-   7× → Developer options → enable **USB debugging** → plug in → accept
-   the popup. The phone appears in the device dropdown.
-3. **Backend setup (one-time, free)**: create the Firebase project
-   (e.g. `skillswap-app-afb86`), enable Email/Password auth, create
-   Firestore, register the Android app with package
-   `com.skillswap.skillswap_mobile`, and create a **Cloudinary unsigned
-   upload preset** — exact clicks in [mobile/README.md](mobile/README.md)
-   Steps 1–6.
-4. **Deploy Firestore security rules + indexes** (one-time):
-
-   ```bash
-   npm install -g firebase-tools && firebase login
-   cd mobile && firebase deploy --only firestore:rules,firestore:indexes --project skillswap-app-afb86
-   ```
-
-5. **Fill your config once**: open
-   `mobile/lib/core/config/app_config_values.dart` and paste your values
-   (Firebase: from `google-services.json` • Cloudinary: cloud name +
-   unsigned preset — where to find each is documented inside that file).
-   One-time, then forget it.
-
-6. **Run** — from the Terminal tab in Android Studio:
-
-   ```bash
-   flutter run
-   ```
-
-   Or just press ▶. The config ships inside the app — and later inside the
-   release APK that users install. End users never configure anything.
-
-7. **Make yourself admin (optional)**: Firebase Console → Firestore →
-   `users` → your user → set `role` to `admin`. The admin area then appears
-   behind the shield icon on your Profile (dashboard, reports, users,
-   skills, live sessions, platform settings).
-
-8. **Google Sign-In (optional)**: enable Google in Authentication →
-   Sign-in method; add your debug SHA-1 under Project settings → Your apps
-   → *Add fingerprint*
-   (`keytool -list -v -keystore %USERPROFILE%\.android\debug.keystore -alias androiddebugkey -storepass android`);
-   set `googleServerClientId` in the config file (the `oauth_client` entry
-   with `"client_type": 3` in google-services.json). Details in
-   [mobile/README.md](mobile/README.md).
-
-## Verify the code
-
+### Quick Start
 ```bash
-cd mobile
-flutter analyze   # 0 errors
-flutter test      # all tests passing
+# 1. Clone repository
+git clone https://github.com/kmabro/SkillSwap-App.git
+cd "SkillSwap-App/mobile"
+
+# 2. Install Flutter dependencies
+flutter pub get
+
+# 3. Run static analysis & test suite (100% passing)
+flutter analyze
+flutter test
+
+# 4. Run application
+flutter run
 ```
 
-## Docs
+---
 
-- **Full setup guide (Firebase, Cloudinary, emulators, assistant, APK):**
-  [mobile/README.md](mobile/README.md)
-- **Migration audit & architecture:** [docs/FLUTTER_FIREBASE_MIGRATION.md](docs/FLUTTER_FIREBASE_MIGRATION.md)
-
-## Building the APK (do this after on-device testing)
-
-```bash
-cd mobile && flutter build apk --release
-# → mobile/build/app/outputs/flutter-apk/app-release.apk
-```
-
-Release builds are R8-minified and signed with your upload keystore once
-`android/key.properties` exists (debug-key fallback otherwise — never
-publish that). The full **production release checklist and security notes**
-live at the end of [mobile/README.md](mobile/README.md).
+## 📄 Academic & Reference Note
+*This project was developed under the academic supervision of **Engr. Umair Ayaz Kamangar** as an advanced extension of coursework in database systems, distributed application architecture, and human-computer interaction.*
