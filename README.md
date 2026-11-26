@@ -1,44 +1,46 @@
 # SkillSwap — Peer-to-Peer Student Skill Exchange Platform
 
-> **Academic Project Exhibition & Production Release**  
-> **Developed By:** Khan Muhammad *(Lead Full-Stack Developer)*  
-> **Project Supervisor:** Engr. Umair Ayaz Kamangar *(Instructor & Project Advisor)*  
-> **Live Web Application:** [https://skillswapweb.com](https://skillswapweb.com)  
-> **Download Mobile App:** [`SkillSwap.apk`](SkillSwap.apk) *(Release binary in repository root)*
+> **Live Web Application:** [https://skillswap-app-afb86.web.app](https://skillswap-app-afb86.web.app)  
+> **Download Mobile App:** [SkillSwap.apk](https://github.com/kmabro/SkillSwap-App/blob/main/SkillSwap.apk) *(Release binary in repository root)*
 
 ---
 
-## 📖 Overview & Project Origin
+## 📖 Overview
 
-**SkillSwap** is a decentralized, peer-to-peer knowledge exchange platform designed for university students: *teach what you know, learn what you need — zero monetary cost*.
+**SkillSwap** is a peer-to-peer skill-exchange platform: *teach what you know, learn what you need — zero monetary cost*.
 
-The platform originated from an academic **Database Management Systems (DBMS)** project reference, originally exploring relational schema designs, entity relationships, and transactional integrity for skill-matching systems. It has since evolved into a production-grade, reactive cross-platform ecosystem built with **Flutter 3.x (Dart)**, **Cloud Firestore**, **Firebase Authentication**, **WebRTC / Jitsi Meet**, and **Cloudinary**.
+Built as a modern, reactive cross-platform application with **Flutter 3.x (Dart)**, **Cloud Firestore**, **Firebase Authentication**, **WebRTC / Jitsi Meet**, and **Cloudinary**, SkillSwap enables students and lifelong learners to collaborate, schedule interactive sessions, and trade skills seamlessly across mobile and web.
 
 ---
 
-## ✨ Key Features & Architecture
+## ✨ Key Features
 
-### 1. 🎯 Intelligent Reciprocal Skill Matching Engine
-- **Double Coincidence of Wants**: A match only exists when Student A teaches what Student B seeks, and Student B teaches what Student A seeks.
-- **Pedagogical Level Matrix**: Evaluates skill level differences ($\Delta_{\text{level}}$) to score mentor-mentee, peer-tutor, and collaborative study pairs (+10 to +30 pts).
-- **Multi-Factor Compatibility Formula**: A 4-dimensional scoring model (Skill Synergy, Language Alignment, Schedule Overlap, and Community Trust) generating a transparent Match Strength (30%–99%).
+### 1. 👥 Smart Mutual Skill Matching
+- **Double Coincidence of Wants**: Automatically pairs users when User A teaches what User B wants, and User B teaches what User A wants.
+- **Multi-Factor Scoring**: Evaluates level differences, language alignment, schedule availability, and trust scores to generate an accurate match percentage.
 
-### 2. 📹 Integrated 1-on-1 Video Classrooms
-- Low-latency, origin-verified in-app video powered by **WebRTC / Jitsi Meet**.
-- Containment iframe security allowlisting with picture-in-picture, screen sharing, and session tracking.
+### 2. 💬 Real-Time Messaging
+- Low-latency encrypted direct chat with presence indicators, typing status, and read receipts.
+- Background notifications and offline message synchronization powered by Cloud Firestore real-time streams.
 
-### 3. 💬 Real-Time Direct Messaging
-- Instant peer chat with typing indicators, unread badges, and message status receipts powered by Firestore real-time snapshots.
+### 3. 📺 Interactive Learning Sessions
+- In-app 1-on-1 HD video classrooms powered by **WebRTC / Jitsi Meet**.
+- Secure iframe containment, screen sharing, and automated session completion tracking.
 
-### 4. 🛡️ Trust & Verification System
-- Reciprocal 5-star ratings, peer reviews, automated 30-day stale exchange sweeps, and verified student profile completeness badges.
+### 4. 🤝 Skill Exchange Requests & Counter-Offers
+- Complete exchange negotiation workflow: send exchange proposals, submit counter-offers with preferred dates and skills, and mutually accept.
+- Automated safeguards and sweeps to close inactive or stale requests.
 
-### 5. 🤖 AI Learning Assistant
-- Conversational AI powered by Groq Llama-3 to suggest personalized skill swap curricula, study schedules, and project roadmaps.
+### 5. ⭐ Ratings & Reviews
+- Two-way post-session reviews with star ratings (1–5★) and written feedback.
+- Public reputation scores and profile completeness badges to foster community trust.
 
-### 6. 🌐 Cross-Platform Parity
-- **Web App**: Live with responsive desktop/tablet layout at [skillswapweb.com](https://skillswapweb.com).
-- **Android App**: Native release APK with full Google Play Services OAuth integration ([`SkillSwap.apk`](SkillSwap.apk)).
+### 6. 🤖 AI Assistant – Skilly
+- Integrated conversational assistant powered by Groq Llama-3.
+- Generates custom study plans, recommends skill roadmaps, and helps draft exchange goals.
+
+### 7. 🛡️ Dedicated Admin Dashboard
+- Comprehensive admin portal to manage platform settings, verify skills, inspect exchange reports, and moderate community activity.
 
 ---
 
@@ -51,7 +53,7 @@ The platform originated from an academic **Database Management Systems (DBMS)** 
 | **Real-Time Video** | Jitsi Meet WebRTC (Embedded Web & Mobile Launcher) |
 | **Media & Storage** | Cloudinary Unsigned CDN (Zero storage cost) |
 | **AI Engine** | Groq API (Llama-3.1-8B-Instant) |
-| **Hosting & CDN** | Firebase Hosting (Global HTTPS CDN at `skillswapweb.com`) |
+| **Hosting & CDN** | Firebase Hosting (Global HTTPS CDN at `skillswap-app-afb86.web.app`) |
 
 ---
 
@@ -73,7 +75,7 @@ The platform originated from an academic **Database Management Systems (DBMS)** 
 │   └── firebase.json          # Firebase Hosting and Emulator configurations
 ├── tools/                     # Support services & relay tools
 │   └── email-service/         # Push & email notification service
-└── README.md                  # Project exhibition overview & documentation
+└── README.md                  # Project overview & documentation
 ```
 
 ---
@@ -101,8 +103,3 @@ flutter test
 # 4. Run application
 flutter run
 ```
-
----
-
-## 📄 Academic & Reference Note
-*This project was developed under the academic supervision of **Engr. Umair Ayaz Kamangar** as an advanced extension of coursework in database systems, distributed application architecture, and human-computer interaction.*
