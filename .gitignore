@@ -2,12 +2,6 @@
 # SkillSwap — Project .gitignore
 # ==========================================
 
-# Environment and Secrets (NEVER commit)
-.env
-.env.*
-*.pem
-*.key
-
 # Firebase & Cloud Credentials (NEVER commit)
 tools/email-service/service-account.json
 mobile/lib/core/config/app_config_values.dart
@@ -61,14 +55,3 @@ venv/
 env/
 *.log
 *.pid
-
-# Legacy DBMS / Flask Reference Project Files
-*.db
-*.sqlite
-*.sqlite3
-instance/
-static/uploads/*
-static/report_uploads/*
-!static/uploads/.gitkeep
-!static/report_uploads/.gitkeep
-zzz.txt
